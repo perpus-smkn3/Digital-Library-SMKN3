@@ -33,9 +33,14 @@ export default function AdminDashboard() {
   const [memberSearch, setMemberSearch] = useState("");
   const [editMemberId, setEditMemberId] = useState<string | null>(null);
   const [mCode, setMCode] = useState("");
+  const [mNik, setMNik] = useState("");
   const [mName, setMName] = useState("");
   const [mClass, setMClass] = useState("");
+  const [mEmail, setMEmail] = useState("");
   const [mPhone, setMPhone] = useState("");
+  const [mBirthDate, setMBirthDate] = useState("");
+  const [mGender, setMGender] = useState("");
+  const [mAddress, setMAddress] = useState("");
   const [mPass, setMPass] = useState("");
   const [importing, setImporting] = useState(false);
 
@@ -111,6 +116,7 @@ export default function AdminDashboard() {
       u.memberCode.toLowerCase().includes(monitorSearch.toLowerCase()) ||
       u.className.toLowerCase().includes(monitorSearch.toLowerCase())
     );
+
   const resetBookForm = () => {
     setEditBookId(null); setTitle(""); setAuthor(""); setDdc("");
     setCoverUrl(""); setCoverFile(null); setPdfUrl(""); setPdfFile(null);
@@ -170,19 +176,49 @@ export default function AdminDashboard() {
     loadAll();
   };
 
-  const resetMemberForm = () => { setEditMemberId(null); setMCode(""); setMName(""); setMClass(""); setMPhone(""); setMPass(""); };
+  const resetMemberForm = () => {
+    setEditMemberId(null); setMCode(""); setMNik(""); setMName(""); setMClass("");
+    setMEmail(""); setMPhone(""); setMBirthDate(""); setMGender(""); setMAddress(""); setMPass("");
+  };
+
   const startEditMember = (m: any) => {
-    setEditMemberId(m.id); setMCode(m.member_code || ""); setMName(m.full_name || "");
-    setMClass(m.class_name || ""); setMPhone(m.phone || ""); setMPass(m.password_hash || "");
+    setEditMemberId(m.id);
+    setMCode(m.member_code || "");
+    setMNik(m.NIK || "");
+    setMName(m.full_name || "");
+    setMClass(m.class_name || "");
+    setMEmail(m.email || "");
+    setMPhone(m.phone || "");
+    setMBirthDate(m.BIRTH_DATE || "");
+    setMGender(m.GENDER || "");
+    setMAddress(m.ADDRESS || "");
+    setMPass(m.password_hash || "");
   };
 
   const saveMember = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = {
+      member_code: mCode.trim(),
+      NIK: mNik.trim() || null,
+      full_name: mName.trim(),
+      class_name: mClass.trim() || null,
+      email: mEmail.trim() || null,
+      phone: mPhone.trim() || null,
+      BIRTH_DATE: mBirthDate || null,
+      GENDER: mGender || null,
+      ADDRESS: mAddress.trim() || null,
+      password_hash: mPass,
+    };
+
     if (editMemberId) {
-      const { error } = await supabase.from("members").update({ member_code: mCode, full_name: mName, class_name: mClass, phone: mPhone || null, password_hash: mPass }).eq("id", editMemberId);
+      const { error } = await supabase.from("members").update(payload).eq("id", editMemberId);
       if (error) alert("Gagal: " + error.message); else { alert("Anggota diperbarui!"); resetMemberForm(); loadAll(); }
     } else {
-      const { error } = await supabase.from("members").insert([{ member_code: mCode, full_name: mName, class_name: mClass, phone: mPhone || null, member_type: "MEMBER_INTERNAL", password_hash: mPass, status: "AKTIF" }]);
+      const { error } = await supabase.from("members").insert([{
+        ...payload,
+        member_type: "MEMBER_INTERNAL",
+        status: "AKTIF",
+      }]);
       if (error) alert("Gagal: " + error.message); else { alert("Anggota didaftarkan!"); resetMemberForm(); loadAll(); }
     }
   };
@@ -200,272 +236,3 @@ export default function AdminDashboard() {
   };
 
   const downloadTemplateCSV = () => {
-    const csv = "member_code,full_name,class_name,phone,password\nS002,Siti Rahmawati,XI AKL 1,081234567890,siswa123\nG001,Drs. Ahmad Fauzi,Guru,081298765432,guru123";
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); a.download = "template_anggota_smkn3.csv"; a.click();
-  };
-
-  const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.item(0);
-    if (!file) return;
-    setImporting(true);
-    try {
-      const text = await file.text();
-      const rows = text.split(/\r?\n/).filter((l) => l.trim() !== "").slice(1).map((line) => {
-        const cols = line.split(line.includes(";") ? ";" : ",").map((c) => c.trim().replace(/^"|"$/g, ""));
-        return { member_code: cols.at(0) || "", full_name: cols.at(1) || "", class_name: cols.at(2) || "", phone: cols.at(3) || null, member_type: "MEMBER_INTERNAL", password_hash: cols.at(4) || "smkn3jkt", status: "AKTIF" };
-      }).filter((r) => r.member_code && r.full_name);
-      if (rows.length > 0) {
-        const { error } = await supabase.from("members").upsert(rows, { onConflict: "member_code" });
-        if (error) alert("Gagal impor: " + error.message); else { alert(`Berhasil mengimpor ${rows.length} data!`); loadAll(); }
-      }
-    } finally { setImporting(false); e.target.value = ""; }
-  };
-
-  const exportSessionsCSV = () => {
-    if (userSummaries.length === 0) { alert("Belum ada data aktivitas."); return; }
-    const header = "ID Anggota,Nama Pembaca,Kelas/Jurusan,Total Kunjungan (Hari),Jumlah Buku Dibaca,Total Waktu Baca,Rincian Judul Buku\n";
-    const rows = userSummaries.map((u) => {
-      const rincian = u.bookList.map((b: any) => `${b.title} (${b.readCount}x)`).join("; ");
-      return `"${u.memberCode}","${u.fullName}","${u.className}",${u.totalVisits},${u.totalReads},"${formatJamMenit(u.totalSeconds)}","${rincian.replace(/"/g, '""')}"`;
-    }).join("\n");
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" })); a.download = `laporan_baca_user_smkn3_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-  };
-
-  const filteredBooks = books.filter((b) =>
-    (b.title || "").toLowerCase().includes(bookSearch.toLowerCase()) ||
-    (b.author || "").toLowerCase().includes(bookSearch.toLowerCase()) ||
-    (b.categories?.name || "").toLowerCase().includes(bookSearch.toLowerCase())
-  );
-  const filteredMembers = members.filter((m) =>
-    (m.member_code || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
-    (m.full_name || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
-    (m.class_name || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
-    (m.phone || "").toLowerCase().includes(memberSearch.toLowerCase())
-  );
-
-  const exportMembersCSV = () => {
-    if (filteredMembers.length === 0) { alert("Belum ada data anggota."); return; }
-    const header = "ID Anggota / NIS / NIP,Nama Lengkap,Kelas / Status,No. WhatsApp,Tipe Anggota,Status Akun\n";
-    const rows = filteredMembers.map((m) =>
-      `"${m.member_code || ""}","${(m.full_name || "").replace(/"/g, '""')}","${m.class_name || "-"}","${m.phone || "-"}","${m.member_type || ""}","${m.status || ""}"`
-    ).join("\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" }));
-    a.download = `daftar_anggota_smkn3_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-  };
-  if (!admin) return null;
-
-  return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 font-sans">
-      <header className="bg-[#0f172a] text-white border-b-4 border-amber-500 px-6 py-4 flex justify-between items-center">
-        <div>
-          <h1 className="font-bold text-base">Admin Perpustakaan SMKN 3 Jakarta</h1>
-          <p className="text-xs text-amber-400">{admin.full_name}</p>
-        </div>
-        <div className="flex gap-4 text-xs items-center">
-          <a href="/" className="hover:underline">Beranda</a>
-          <button onClick={() => { localStorage.removeItem("digilib_user"); router.push("/login"); }} className="bg-red-600 px-3 py-1.5 rounded font-bold">Keluar</button>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto p-6 space-y-6">
-        <div className="grid grid-cols-3 gap-4">
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Koleksi Buku</p><p className="text-xl font-bold">{books.length}</p></div>
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Anggota</p><p className="text-xl font-bold">{members.length}</p></div>
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Total Sesi Baca</p><p className="text-xl font-bold text-amber-600">{sessions.length}</p></div>
-        </div>
-
-        <div className="flex gap-2">
-          {(["MONITOR", "BUKU", "ANGGOTA"] as const).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-lg text-xs font-bold ${tab === t ? "bg-[#0f172a] text-amber-400" : "bg-white border"}`}>
-              {t === "MONITOR" ? "Laporan Baca Buku User" : t === "BUKU" ? "Kelola Buku" : "Kelola Anggota"}
-            </button>
-          ))}
-        </div>
-
-        {tab === "MONITOR" && (
-          <div className="bg-white rounded-xl border overflow-hidden">
-            <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-bold text-slate-700">Tanggal:</span>
-                <input type="date" value={monitorDate} onChange={(e) => setMonitorDate(e.target.value)} className="border bg-white px-2.5 py-1.5 rounded" />
-                {monitorDate && <button onClick={() => setMonitorDate("")} className="text-red-600 font-bold underline">Semua</button>}
-                <button onClick={exportSessionsCSV} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded">Excel (CSV)</button>
-                <button onClick={loadAll} className="bg-blue-700 text-white font-bold px-3 py-1.5 rounded">Segarkan</button>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-slate-600 font-semibold">Search:</span>
-                <input type="text" value={monitorSearch} onChange={(e) => setMonitorSearch(e.target.value)} placeholder="Cari nama / ID / kelas..." className="border bg-white px-3 py-1.5 rounded w-52" />
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-100 border-b text-slate-700">
-                  <tr>
-                    <th className="p-3">ID Anggota</th>
-                    <th className="p-3">Nama Pembaca</th>
-                    <th className="p-3">Kelas / Jurusan</th>
-                    <th className="p-3">Total Kunjungan</th>
-                    <th className="p-3">Jumlah Buku Di Baca</th>
-                    <th className="p-3">Total Waktu</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {userSummaries.length === 0 ? (
-                    <tr><td colSpan={6} className="p-6 text-center text-slate-400">Belum ada data aktivitas membaca.</td></tr>
-                  ) : userSummaries.map((u) => (
-                    <tr key={u.memberId} className="hover:bg-slate-50">
-                      <td className="p-3 font-bold">{u.memberCode}</td>
-                      <td className="p-3 font-semibold text-[#0f172a]">{u.fullName}</td>
-                      <td className="p-3">{u.className}</td>
-                      <td className="p-3 font-bold text-blue-800">{u.totalVisits} Hari</td>
-                      <td className="p-3">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold w-5">{u.totalReads}</span>
-                          <button onClick={() => setDetailUser(u)} className="bg-teal-700 hover:bg-teal-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">Detail</button>
-                        </div>
-                      </td>
-                      <td className="p-3 font-bold text-emerald-700">{formatJamMenit(u.totalSeconds)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {detailUser && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border">
-              <div className="p-4 border-b bg-slate-50 flex justify-between items-center">
-                <h3 className="font-bold text-sm text-[#0f172a]">Buku yang dibaca: <span className="text-blue-800">{detailUser.fullName}</span> ({detailUser.memberCode})</h3>
-                <button onClick={() => setDetailUser(null)} className="text-slate-400 hover:text-red-600 font-bold text-base">✕</button>
-              </div>
-              <div className="p-4 overflow-x-auto max-h-[65vh]">
-                <table className="w-full text-left text-xs border">
-                  <thead className="bg-slate-100 border-b">
-                    <tr><th className="p-2.5 border-r">No</th><th className="p-2.5 border-r">Judul Buku</th><th className="p-2.5 border-r text-center">Jumlah Baca</th><th className="p-2.5 border-r">Durasi</th><th className="p-2.5">Terakhir Dibaca</th></tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {detailUser.bookList.map((bk: any, idx: number) => (
-                      <tr key={idx}>
-                        <td className="p-2.5 border-r text-center font-semibold">{idx + 1}</td>
-                        <td className="p-2.5 border-r font-bold text-[#0f172a]">{bk.title}</td>
-                        <td className="p-2.5 border-r text-center font-bold">{bk.readCount}</td>
-                        <td className="p-2.5 border-r text-emerald-700 font-semibold">{formatJamMenit(bk.durationSeconds)}</td>
-                        <td className="p-2.5 text-slate-600">{String(bk.lastRead).replace("T", " ").slice(0, 19)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="p-3 border-t bg-slate-50 flex justify-end">
-                <button onClick={() => setDetailUser(null)} className="bg-white border border-slate-300 hover:bg-slate-100 px-4 py-1.5 rounded text-xs font-bold">Tutup</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {tab === "BUKU" && (
-          <div className="grid md:grid-cols-3 gap-6">
-            <form onSubmit={saveBook} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
-              <div className="flex justify-between items-center">
-                <h2 className="font-bold text-sm">{editBookId ? "Edit Data Buku & Cover" : "Tambah & Unggah Buku"}</h2>
-                {editBookId && <button type="button" onClick={resetBookForm} className="text-red-600 font-bold underline">Batal</button>}
-              </div>
-              <input required placeholder="Judul Buku" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full border p-2 rounded" />
-              <input required placeholder="Penulis / Penyusun" value={author} onChange={(e) => setAuthor(e.target.value)} className="w-full border p-2 rounded" />
-              <input placeholder="Nomor DDC (misal: 657)" value={ddc} onChange={(e) => setDdc(e.target.value)} className="w-full border p-2 rounded" />
-              <select value={catId} onChange={(e) => setCatId(e.target.value)} className="w-full border p-2 rounded">{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-              <select value={access} onChange={(e) => setAccess(e.target.value)} className="w-full border p-2 rounded"><option value="PUBLIC">PUBLIC</option><option value="INTERNAL">INTERNAL</option><option value="PRIVATE">PRIVATE</option></select>
-              <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
-                <label className="block font-bold text-blue-950">{editBookId ? "Unggah / Ganti Gambar Cover (JPG/PNG):" : "Unggah Gambar Cover (JPG/PNG):"}</label>
-                <input type="file" accept="image/*" onChange={(e) => setCoverFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
-                {coverFile && <p className="text-[11px] text-emerald-700 font-semibold">Cover terpilih: {coverFile.name}</p>}
-              </div>
-              <div className="bg-amber-50 border border-amber-200 p-3 rounded space-y-1.5">
-                <label className="block font-bold text-amber-900">{editBookId ? "Ganti File PDF (opsional):" : "Unggah File PDF dari Komputer:"}</label>
-                <input type="file" accept="application/pdf,.pdf" onChange={(e) => setPdfFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0f172a] file:text-amber-400 file:font-bold" />
-             {pdfFile && <p className="text-[11px] text-emerald-700 font-semibold">PDF terpilih: {pdfFile.name}</p>}
-           </div>
-           <input placeholder="Atau tempel Link URL PDF (opsional)" value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} className="w-full border p-2 rounded" />
-           <button disabled={uploadingBook} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">{uploadingBook ? "Menyimpan..." : editBookId ? "Simpan Perubahan Buku" : "+ Simpan & Terbitkan Buku"}</button>
-         </form>
-         <div className="md:col-span-2 bg-white rounded-xl border overflow-hidden flex flex-col">
-           <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
-             <input type="text" value={bookSearch} onChange={(e) => setBookSearch(e.target.value)} placeholder="Cari judul buku, penulis, atau kategori..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
-             {bookSearch && <button onClick={() => setBookSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
-           </div>
-           <div className="overflow-x-auto">
-             <table className="w-full text-left text-xs">
-               <thead className="bg-slate-50 border-b"><tr><th className="p-3">Cover</th><th className="p-3">Judul</th><th className="p-3">Kategori</th><th className="p-3">Akses</th><th className="p-3">Aksi</th></tr></thead>
-               <tbody className="divide-y">
-                 {filteredBooks.length === 0 ? <tr><td colSpan={5} className="p-4 text-center text-slate-400">Buku tidak ditemukan.</td></tr> : filteredBooks.map((b) => (
-                   <tr key={b.id}>
-                     <td className="p-3">{b.cover_url ? <img src={b.cover_url} alt={b.title} className="w-9 h-12 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Belum ada</span>}</td>
-                     <td className="p-3 font-bold">{b.title}<div className="font-normal text-[11px] text-slate-500">{b.author}</div></td>
-                     <td className="p-3">{b.categories?.name}</td>
-                     <td className="p-3 font-bold text-blue-800">{b.access_level}</td>
-                     <td className="p-3 flex gap-2"><button onClick={() => startEditBook(b)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteBook(b.id, b.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
-                   </tr>
-                 ))}
-               </tbody>
-             </table>
-           </div>
-         </div>
-       </div>
-     )}
-
-     {tab === "ANGGOTA" && (
-       <div className="grid md:grid-cols-3 gap-6">
-         <div className="space-y-4">
-           <div className="bg-blue-50 border border-blue-200 p-5 rounded-xl space-y-3 text-xs">
-             <h2 className="font-bold text-sm text-blue-950">Impor Massal Excel (CSV)</h2>
-             <button type="button" onClick={downloadTemplateCSV} className="w-full bg-white border border-blue-300 text-blue-900 font-bold py-2 rounded">Unduh Contoh Format CSV</button>
-             <label className="block w-full text-center bg-[#0f172a] text-amber-400 font-bold py-2 rounded cursor-pointer">{importing ? "Mengimpor..." : "Pilih & Unggah File CSV"}<input type="file" accept=".csv" onChange={handleImportCSV} disabled={importing} className="hidden" /></label>
-           </div>
-           <form onSubmit={saveMember} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
-             <div className="flex justify-between items-center"><h2 className="font-bold text-sm">{editMemberId ? "Edit Data Anggota" : "Tambah Satuan"}</h2>{editMemberId && <button type="button" onClick={resetMemberForm} className="text-red-600 font-bold underline">Batal</button>}</div>
-             <input required placeholder="ID Anggota / NIS / NIP" value={mCode} onChange={(e) => setMCode(e.target.value)} className="w-full border p-2 rounded" />
-             <input required placeholder="Nama Lengkap" value={mName} onChange={(e) => setMName(e.target.value)} className="w-full border p-2 rounded" />
-             <input placeholder="Kelas / Status (Guru/Tendik)" value={mClass} onChange={(e) => setMClass(e.target.value)} className="w-full border p-2 rounded" />
-             <input placeholder="Nomor WhatsApp (0812...)" value={mPhone} onChange={(e) => setMPhone(e.target.value)} className="w-full border p-2 rounded" />
-             <input required placeholder="Kata Sandi" value={mPass} onChange={(e) => setMPass(e.target.value)} className="w-full border p-2 rounded" />
-             <button className="w-full bg-amber-500 text-[#0f172a] font-bold py-2 rounded">{editMemberId ? "Simpan Perubahan Anggota" : "Simpan Anggota"}</button>
-           </form>
-         </div>
-         <div className="md:col-span-2 bg-white rounded-xl border overflow-hidden flex flex-col">
-           <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
-             <input type="text" value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} placeholder="Cari ID, nama, kelas, atau No. WA..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
-             {memberSearch && <button onClick={() => setMemberSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
-             <button type="button" onClick={exportMembersCSV} className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg whitespace-nowrap">Ekspor Excel (CSV)</button>
-           </div>
-           <div className="overflow-x-auto">
-             <table className="w-full text-left text-xs">
-               <thead className="bg-slate-50 border-b"><tr><th className="p-3">ID</th><th className="p-3">Nama</th><th className="p-3">Kelas</th><th className="p-3">No. WA</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr></thead>
-               <tbody className="divide-y">
-                 {filteredMembers.length === 0 ? <tr><td colSpan={6} className="p-4 text-center text-slate-400">Anggota tidak ditemukan.</td></tr> : filteredMembers.map((m) => (
-                   <tr key={m.id}>
-                     <td className="p-3 font-bold">{m.member_code}</td>
-                     <td className="p-3">{m.full_name}</td>
-                     <td className="p-3">{m.class_name || "-"}</td>
-                     <td className="p-3 text-emerald-700 font-medium">{m.phone || "-"}</td>
-                     <td className="p-3"><span className={`px-2 py-0.5 rounded font-bold text-[10px] ${m.status === "PENDING" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>{m.status}</span></td>
-                     <td className="p-3 flex gap-1.5">
-                       {m.status === "PENDING" && <button onClick={() => approveMember(m.id)} className="bg-emerald-600 text-white px-2 py-1 rounded font-bold">Setujui</button>}
-                       <button onClick={() => startEditMember(m)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button>
-                       <button onClick={() => deleteMember(m.id, m.full_name)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button>
-                     </td>
-                   </tr>
-                 ))}
-               </tbody>
-             </table>
-           </div>
-         </div>
-       </div>
-     )}
-   </main>
- </div>
-);
-}
