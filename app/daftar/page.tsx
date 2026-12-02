@@ -5,12 +5,16 @@ import { supabase } from "@/lib/supabase";
 
 export default function DaftarPage() {
   const [regType, setRegType] = useState<"INTERNAL" | "UMUM">("INTERNAL");
+  const [nik, setNik] = useState("");
   const [memberCode, setMemberCode] = useState("");
   const [roleSchool, setRoleSchool] = useState("Siswa");
   const [fullName, setFullName] = useState("");
   const [className, setClassName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [gender, setGender] = useState("");
+  const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [resultMsg, setResultMsg] = useState("");
@@ -26,11 +30,16 @@ export default function DaftarPage() {
       const cleanCode = memberCode.trim();
       const { error } = await supabase.from("members").insert([
         {
+          NIK: nik.trim(),
           member_code: cleanCode,
           full_name: fullName.trim(),
           class_name: roleSchool === "Siswa" ? className.trim() : roleSchool,
           major: "-",
+          email: email.trim(),
           phone: phone.trim() || null,
+          BIRTH_DATE: birthDate || null,
+          GENDER: gender || null,
+          ADDRESS: address.trim() || null,
           member_type: "MEMBER_INTERNAL",
           password_hash: password,
           status: "PENDING",
@@ -39,7 +48,7 @@ export default function DaftarPage() {
 
       setLoading(false);
       if (error) {
-        setErrorMsg("Gagal mendaftar (NIS/NIP mungkin sudah terdaftar): " + error.message);
+        setErrorMsg("Gagal mendaftar (NIS/NIP atau NIK mungkin sudah terdaftar): " + error.message);
       } else {
         setResultMsg(
           `Pendaftaran berhasil! ID Anggota Anda: ${cleanCode}. Akun berstatus MENUNGGU VERIFIKASI Admin Perpustakaan SMKN 3 Jakarta.`
@@ -51,10 +60,14 @@ export default function DaftarPage() {
 
       const { error } = await supabase.from("members").insert([
         {
+          NIK: nik.trim(),
           member_code: generatedCode,
           full_name: fullName.trim(),
           email: email.trim(),
           phone: phone.trim(),
+          BIRTH_DATE: birthDate || null,
+          GENDER: gender || null,
+          ADDRESS: address.trim() || null,
           member_type: "MEMBER_UMUM",
           password_hash: password,
           status: "AKTIF",
@@ -109,7 +122,7 @@ export default function DaftarPage() {
             </div>
           )}
 
-          {regType === "INTERNAL" ? (
+          {regType === "INTERNAL" && (
             <>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Status di Sekolah</label>
@@ -125,37 +138,54 @@ export default function DaftarPage() {
                 </label>
                 <input required type="text" placeholder="Contoh: 219395" value={memberCode} onChange={(e) => setMemberCode(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap</label>
-                <input required type="text" placeholder="Masukkan nama lengkap" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              {roleSchool === "Siswa" && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Kelas</label>
-                  <input required type="text" placeholder="Contoh: XI AKL 1" value={className} onChange={(e) => setClassName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-                </div>
-              )}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp</label>
-                <input required type="tel" placeholder="0812xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-              </div>
-            </>
-          ) : (
-            <>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap</label>
-                <input required type="text" placeholder="Masukkan nama lengkap Anda" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Alamat Email</label>
-                <input required type="email" placeholder="nama@email.com" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp / HP</label>
-                <input required type="tel" placeholder="0812xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-              </div>
             </>
           )}
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">NIK</label>
+            <input required type="text" maxLength={16} placeholder="Masukkan 16 digit NIK" value={nik} onChange={(e) => setNik(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap</label>
+            <input required type="text" placeholder="Masukkan nama lengkap" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+
+          {regType === "INTERNAL" && roleSchool === "Siswa" && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Kelas</label>
+              <input required type="text" placeholder="Contoh: XI AKL 1" value={className} onChange={(e) => setClassName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Alamat Email</label>
+            <input required type="email" placeholder="nama@email.com" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Nomor Telepon / WhatsApp</label>
+            <input required type="tel" placeholder="0812xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Tanggal Lahir</label>
+            <input required type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin</label>
+            <select required value={gender} onChange={(e) => setGender(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+              <option value="">Pilih Jenis Kelamin</option>
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Alamat</label>
+            <textarea required rows={2} placeholder="Masukkan alamat lengkap" value={address} onChange={(e) => setAddress(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">Buat Kata Sandi</label>
