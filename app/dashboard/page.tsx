@@ -34,6 +34,7 @@ export default function MemberDashboard() {
     if (bRes.data) setBooks(bRes.data);
     if (hRes.data) setHistory(hRes.data);
   };
+
   useEffect(() => {
     if (!activeBook) return;
     const act = () => { lastAct.current = Date.now(); if (paused && !document.hidden) setPaused(false); };
@@ -125,17 +126,43 @@ export default function MemberDashboard() {
             {books.length === 0 ? (
               <p className="text-xs text-slate-500 bg-white p-6 rounded-xl border">Belum ada buku yang diunggah oleh Admin Perpustakaan.</p>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 {books.map((b) => (
-                  <div key={b.id} className="bg-white p-5 rounded-xl border shadow-sm flex flex-col justify-between">
+                  <div key={b.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between hover:shadow-md transition">
                     <div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800">{b.access_level}</span>
-                      <h3 className="font-bold text-sm mt-2">{b.title}</h3>
-                      <p className="text-xs text-slate-500">{b.author}</p>
+                      <div className="relative h-52 bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-slate-800 flex items-center justify-center overflow-hidden">
+                        {b.cover_url ? (
+                          <img src={b.cover_url} alt={b.title} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="p-4 text-center text-white">
+                            <div className="w-10 h-10 mx-auto mb-2 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-400 font-extrabold flex items-center justify-center text-sm">
+                              S3
+                            </div>
+                            <p className="text-xs font-bold line-clamp-3 text-slate-100">{b.title}</p>
+                          </div>
+                        )}
+                        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-slate-800 bg-white/90 backdrop-blur px-2 py-0.5 rounded shadow-sm">
+                            DDC {b.ddc_number || "-"}
+                          </span>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded shadow-sm ${b.access_level === "PUBLIC" ? "bg-emerald-500 text-white" : "bg-blue-600 text-white"}`}>
+                            {b.access_level}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-4">
+                        <h3 className="font-bold text-[#0f172a] text-sm mb-1 line-clamp-2">{b.title}</h3>
+                        <p className="text-xs text-slate-500 mb-2 line-clamp-2">{b.author}</p>
+                        <p className="text-[11px] font-semibold text-amber-700">{b.categories?.name || "Umum"}</p>
+                      </div>
                     </div>
-                    <button onClick={() => startRead(b)} className="mt-4 w-full bg-amber-400 hover:bg-amber-500 text-[#0f172a] font-bold py-2 rounded-lg text-xs">
-                      Mulai Membaca
-                    </button>
+
+                    <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/60">
+                      <button onClick={() => startRead(b)} className="w-full bg-amber-400 hover:bg-amber-500 text-[#0f172a] font-bold py-2 rounded-lg text-xs transition">
+                        Mulai Membaca
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
