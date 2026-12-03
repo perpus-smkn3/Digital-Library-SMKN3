@@ -62,13 +62,22 @@ export default function MemberDashboard() {
   }, [seconds, sessionId, paused]);
 
   const startRead = async (book: any) => {
-    const { data } = await supabase.from("reading_sessions").insert([{ member_id: member.id, book_id: book.id, status: "SEDANG_MEMBACA" }]).select().single();
+    setSeconds(0);
+    setPaused(false);
+    lastAct.current = Date.now();
+    setActiveBook(book);
+
+    const { data, error } = await supabase
+      .from("reading_sessions")
+      .insert([{ member_id: member.id, book_id: book.id, status: "SEDANG_MEMBACA" }])
+      .select()
+      .single();
+
     if (data) {
       setSessionId(data.id);
-      setSeconds(0);
-      setPaused(false);
-      lastAct.current = Date.now();
-      setActiveBook(book);
+    } else if (error) {
+      console.error("Gagal mencatat sesi baca:", error.message);
+      setSessionId(null);
     }
   };
 
