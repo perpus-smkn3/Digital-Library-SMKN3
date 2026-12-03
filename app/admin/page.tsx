@@ -444,7 +444,7 @@ export default function AdminDashboard() {
               <input placeholder="Atau tempel Link URL PDF (opsional)" value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} className="w-full border p-2 rounded" />
               <button disabled={uploadingBook} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">{uploadingBook ? "Menyimpan..." : editBookId ? "Simpan Perubahan Buku" : "+ Simpan & Terbitkan Buku"}</button>
             </form>
-            <div className="md:col-span-2 bg-white rounded-xl border overflow-hidden flex flex-col">
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
               <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
                 <input type="text" value={bookSearch} onChange={(e) => setBookSearch(e.target.value)} placeholder="Cari judul buku, penulis, atau kategori..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
                 {bookSearch && <button onClick={() => setBookSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
@@ -499,47 +499,47 @@ export default function AdminDashboard() {
                 <button className="w-full bg-amber-500 text-[#0f172a] font-bold py-2 rounded">{editMemberId ? "Simpan Perubahan Anggota" : "Simpan Anggota"}</button>
               </form>
             </div>
-            <div className="md:col-span-2 bg-white rounded-xl border overflow-hidden flex flex-col">
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
               <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
                 <input type="text" value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} placeholder="Cari ID, NIK, nama, kelas, email, atau No. WA..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
                 {memberSearch && <button onClick={() => setMemberSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
                 <button type="button" onClick={exportMembersCSV} className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg whitespace-nowrap">Ekspor Excel (CSV)</button>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto w-full">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b whitespace-nowrap">
                     <tr>
                       <th className="p-3">ID / NIS</th>
-                      <th className="p-3">NIK</th>
                       <th className="p-3">Nama</th>
+                      <th className="p-3">Status</th>
+                      <th className="p-3">Aksi</th>
                       <th className="p-3">Kelas</th>
+                      <th className="p-3">NIK</th>
                       <th className="p-3">Email</th>
                       <th className="p-3">No. Telp</th>
                       <th className="p-3">Tgl Lahir</th>
                       <th className="p-3">Jenis Kelamin</th>
                       <th className="p-3">Alamat</th>
-                      <th className="p-3">Status</th>
-                      <th className="p-3">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {filteredMembers.length === 0 ? <tr><td colSpan={11} className="p-4 text-center text-slate-400">Anggota tidak ditemukan.</td></tr> : filteredMembers.map((m) => (
-                      <tr key={m.id} className="whitespace-nowrap">
+                      <tr key={m.id} className="whitespace-nowrap hover:bg-slate-50">
                         <td className="p-3 font-bold">{m.member_code}</td>
-                        <td className="p-3">{m.NIK || "-"}</td>
                         <td className="p-3 font-semibold">{m.full_name}</td>
+                        <td className="p-3"><span className={`px-2 py-0.5 rounded font-bold text-[10px] ${m.status === "PENDING" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>{m.status}</span></td>
+                        <td className="p-3 flex gap-1.5">
+                          {m.status === "PENDING" && <button onClick={() => approveMember(m.id)} className="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded font-bold">Setujui</button>}
+                          <button onClick={() => startEditMember(m)} className="bg-blue-100 hover:bg-blue-200 text-blue-800 px-2 py-1 rounded font-bold">Edit</button>
+                          <button onClick={() => deleteMember(m.id, m.full_name)} className="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded font-bold">Hapus</button>
+                        </td>
                         <td className="p-3">{m.class_name || "-"}</td>
+                        <td className="p-3">{m.NIK || "-"}</td>
                         <td className="p-3">{m.email || "-"}</td>
                         <td className="p-3 text-emerald-700 font-medium">{m.phone || "-"}</td>
                         <td className="p-3">{m.BIRTH_DATE || "-"}</td>
                         <td className="p-3">{m.GENDER || "-"}</td>
                         <td className="p-3 max-w-[180px] truncate" title={m.ADDRESS || ""}>{m.ADDRESS || "-"}</td>
-                        <td className="p-3"><span className={`px-2 py-0.5 rounded font-bold text-[10px] ${m.status === "PENDING" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>{m.status}</span></td>
-                        <td className="p-3 flex gap-1.5">
-                          {m.status === "PENDING" && <button onClick={() => approveMember(m.id)} className="bg-emerald-600 text-white px-2 py-1 rounded font-bold">Setujui</button>}
-                          <button onClick={() => startEditMember(m)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button>
-                          <button onClick={() => deleteMember(m.id, m.full_name)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button>
-                        </td>
                       </tr>
                     ))}
                   </tbody>
