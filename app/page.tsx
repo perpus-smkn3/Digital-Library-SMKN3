@@ -8,7 +8,7 @@ const BERITA_TERBARU = [
     id: 1,
     tanggal: "18 Maret 2026",
     judul: "Resensi Bacaan: Menuju Kampung Go Green & Literasi Lingkungan",
-    ringkasan: "Ulasan koleksi bacaan bertema pelestarian lingkungan hidup yang tersedia di Perpustakaan Digital SMK Negeri 3 Jakarta untuk mendukung gerakan sekolah adiwiyata.",
+    ringkasan: "Ulasan koleksi bacaan bertema pelestarian lingkungan hidup yang tersedia di Perpustakaan Digital SMK Negeri 3 Jakarta untuk mendukung gerakan sekolah hijau.",
     gambar: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80",
   },
   {
@@ -20,7 +20,7 @@ const BERITA_TERBARU = [
   },
   {
     id: 3,
-    tanggal: "26 Februari 2026",
+    tanggal: "25 Februari 2026",
     judul: "Penguatan Literasi Digital & Etika Bermedia bagi Pelajar SMK",
     ringkasan: "Perpustakaan SMKN 3 Jakarta menghadirkan beragam bacaan referensi seputar keamanan digital, etika informasi, dan literasi media modern.",
     gambar: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80",
@@ -34,42 +34,45 @@ const BERITA_TERBARU = [
   },
 ];
 
-const BERITA_LAINNYA_UTAMA = {
-  id: 5,
-  tanggal: "26 Januari 2026",
-  judul: "Jejak Sejarah Nusantara: Antara Pulau Run, Manhattan, dan Perjanjian Breda",
-  ringkasan: "Menelusuri kembali kisah sejarah perdagangan rempah Nusantara melalui koleksi bacaan sejarah pilihan yang dapat diakses langsung oleh seluruh warga sekolah.",
-  gambar: "https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1000&q=80",
-};
-
-const BERITA_LAINNYA_LIST = [
+const BERITA_LAINNYA = [
+  {
+    id: 5,
+    tanggal: "26 November 2025",
+    judul: "Jejak Sejarah Nusantara: Dari Kepulauan Rempah hingga Perjanjian Breda",
+    ringkasan: "Menelusuri kisah sejarah maritim dan diplomasi nusantara melalui koleksi bacaan sejarah pilihan di perpustakaan digital sekolah.",
+    gambar: "https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1000&q=80",
+    utama: true,
+  },
   {
     id: 6,
     tanggal: "05 Januari 2026",
-    judul: "Tahun Ajaran Baru, Semangat Baru Membaca Setiap Hari!",
-    ringkasan: "Mari targetkan minimal satu bacaan baru setiap minggu melalui Ruang Baca Digital SMK Negeri 3 Jakarta.",
-    gambar: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=400&q=80",
+    judul: "Tahun Baru, Semangat Baru Menjelajah Bacaan Digital!",
+    ringkasan: "Mulai kebiasaan membaca minimal 15 menit setiap hari melalui ruang baca digital SMKN 3 Jakarta.",
+    gambar: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=600&q=80",
+    utama: false,
   },
   {
     id: 7,
     tanggal: "22 Desember 2025",
     judul: "Bacaan Apa yang Sudah Anda Selesaikan Semester Ini?",
-    ringkasan: "Cek riwayat dan total durasi membacamu langsung di dashboard anggota perpustakaan digital.",
-    gambar: "https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&w=400&q=80",
+    ringkasan: "Pantau riwayat dan durasi membacamu langsung melalui dashboard anggota perpustakaan.",
+    gambar: "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=600&q=80",
+    utama: false,
   },
   {
     id: 8,
     tanggal: "19 Desember 2025",
-    judul: "Peringatan Hari Bela Negara & Koleksi Bacaan Kebangsaan",
-    ringkasan: "Kumpulan bacaan sejarah perjuangan bangsa dan wawasan kebangsaan tersedia gratis untuk seluruh siswa dan guru.",
-    gambar: "https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&w=400&q=80",
+    judul: "Peringatan Hari Bela Negara & Literasi Kebangsaan",
+    ringkasan: "Kumpulan bacaan wawasan kebangsaan dan pendidikan karakter untuk seluruh warga sekolah.",
+    gambar: "https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&w=600&q=80",
+    utama: false,
   },
 ];
 
 export default function Home() {
   const [search, setSearch] = useState("");
-  const [items, setItems] = useState<any[]>([]);
-  const [popularItems, setPopularItems] = useState<any[]>([]);
+  const [books, setBooks] = useState<any[]>([]);
+  const [popularBooks, setPopularBooks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAllTerbaru, setShowAllTerbaru] = useState(false);
   const [selectedBerita, setSelectedBerita] = useState<any>(null);
@@ -82,32 +85,33 @@ export default function Home() {
           .select("*, categories(name)")
           .in("access_level", ["PUBLIC", "INTERNAL"])
           .order("created_at", { ascending: false }),
-        supabase.from("reading_sessions").select("book_id"),
+        supabase
+          .from("reading_sessions")
+          .select("book_id"),
       ]);
 
-      const allItems = bRes.data || [];
-      setItems(allItems);
+      const allBooks = bRes.data || [];
+      setBooks(allBooks);
 
-      // Hitung bacaan terpopuler berdasarkan jumlah sesi baca
       const countMap = new Map<string, number>();
-      (sRes.data || []).forEach((row: any) => {
-        if (row.book_id) {
-          countMap.set(row.book_id, (countMap.get(row.book_id) || 0) + 1);
+      (sRes.data || []).forEach((s: any) => {
+        if (s.book_id) {
+          countMap.set(s.book_id, (countMap.get(s.book_id) || 0) + 1);
         }
       });
 
-      const sortedPopular = [...allItems]
+      const sortedPopular = [...allBooks]
         .sort((a, b) => (countMap.get(b.id) || 0) - (countMap.get(a.id) || 0))
         .slice(0, 5);
 
-      setPopularItems(sortedPopular);
+      setPopularBooks(sortedPopular);
       setLoading(false);
     };
 
     loadBeranda();
   }, []);
 
-  const filteredItems = items.filter(
+  const filteredBooks = books.filter(
     (b) =>
       b.title?.toLowerCase().includes(search.toLowerCase()) ||
       b.author?.toLowerCase().includes(search.toLowerCase()) ||
@@ -115,51 +119,35 @@ export default function Home() {
       (b.ddc_number || "").includes(search)
   );
 
-  const displayedTerbaru =
-    search.trim() !== "" || showAllTerbaru
-      ? filteredItems
-      : filteredItems.slice(0, 5);
+  const displayedTerbaru = search.trim() || showAllTerbaru ? filteredBooks : filteredBooks.slice(0, 5);
+  const beritaUtama = BERITA_LAINNYA.find((b) => b.utama) || BERITA_LAINNYA[0];
+  const beritaSamping = BERITA_LAINNYA.filter((b) => b.id !== beritaUtama.id);
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 font-sans flex flex-col">
-      {/* NAVBAR PUTIH BERSIH SEPERTI REFERENSI */}
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-sans flex flex-col">
+      {/* Header Navigasi */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          {/* Logo Sekolah */}
           <a href="#" className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#0f172a] border-2 border-amber-500 text-amber-400 font-extrabold flex items-center justify-center text-base shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-[#0f172a] border-2 border-amber-500 text-amber-400 font-extrabold flex items-center justify-center text-base shadow-sm">
               S3
             </div>
-            <div className="leading-tight">
-              <span className="block text-sm font-extrabold text-blue-900">
+            <div>
+              <h1 className="text-sm sm:text-base font-extrabold text-[#0f172a] leading-tight">
                 SMK Negeri 3
-              </span>
-              <span className="block text-sm font-extrabold text-blue-900">
-                Jakarta
-              </span>
+              </h1>
+              <p className="text-xs font-semibold text-blue-700 leading-tight">Jakarta</p>
             </div>
           </a>
 
-          {/* Menu Navigasi */}
           <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-700">
-            <a href="#" className="text-blue-700 font-bold">
-              Home
-            </a>
-            <a href="#koleksi-bacaan" className="hover:text-blue-700 transition">
-              Koleksi Bacaan
-            </a>
-            <a href="#berita" className="hover:text-blue-700 transition">
-              Berita
-            </a>
-            <a href="/daftar" className="hover:text-blue-700 transition">
-              Daftar Anggota
-            </a>
-            <a href="#kontak" className="hover:text-blue-700 transition">
-              Kontak
-            </a>
+            <a href="#" className="text-blue-700">Home</a>
+            <a href="#koleksi-bacaan" className="hover:text-blue-700 transition">Koleksi Bacaan</a>
+            <a href="#berita" className="hover:text-blue-700 transition">Berita</a>
+            <a href="/daftar" className="hover:text-blue-700 transition">Daftar Anggota</a>
+            <a href="#kontak" className="hover:text-blue-700 transition">Kontak</a>
           </nav>
 
-          {/* Kolom Pencarian & Tombol Login */}
           <div className="flex items-center gap-2.5 flex-1 sm:flex-initial justify-end">
             <div className="relative w-full sm:w-64">
               <input
@@ -167,12 +155,20 @@ export default function Home() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari bacaan, penulis, DDC..."
-                className="w-full bg-slate-100 border border-slate-200 focus:bg-white focus:border-blue-600 rounded-full pl-4 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none transition"
+                className="w-full pl-3.5 pr-8 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white transition"
               />
+              {search && (
+                <button
+                  onClick={() => setSearch("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                >
+                  ✕
+                </button>
+              )}
             </div>
             <a
               href="/login"
-              className="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-5 py-2 rounded-lg shadow-sm transition whitespace-nowrap"
+              className="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#1d4ed8] hover:bg-blue-800 text-white transition shadow-sm whitespace-nowrap"
             >
               Login
             </a>
@@ -180,70 +176,61 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-14 flex-1 w-full">
-        {/* JIKA SEDANG MENCARI, TAMPILKAN HASIL PENCARIAN DI ATAS */}
-        {search.trim() !== "" && (
-          <section className="space-y-5">
-            <div className="flex items-center justify-between">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-12 flex-1 w-full">
+        {/* Bagian 1: Bacaan Populer */}
+        {!search.trim() && (
+          <section>
+            <div className="flex items-center justify-between mb-5">
               <div className="border-l-4 border-blue-700 pl-3.5">
-                <h2 className="text-xl font-extrabold text-slate-900">
-                  Hasil Pencarian Bacaan ({filteredItems.length})
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Menampilkan bacaan yang sesuai dengan kata kunci &ldquo;{search}&rdquo;
-                </p>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">Bacaan Populer</h2>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Rekomendasi Wajib Baca Minggu Ini</p>
               </div>
-              <button
-                onClick={() => setSearch("")}
-                className="text-xs font-bold text-red-600 hover:underline"
-              >
-                Hapus Pencarian
-              </button>
             </div>
 
-            {filteredItems.length === 0 ? (
-              <p className="text-sm text-slate-500 bg-slate-50 p-6 rounded-xl border">
-                Bacaan tidak ditemukan. Coba gunakan kata kunci judul, penulis, atau nomor DDC lain.
-              </p>
+            {loading ? (
+              <p className="text-sm text-slate-500">Memuat daftar bacaan populer...</p>
+            ) : popularBooks.length === 0 ? (
+              <p className="text-sm text-slate-500 bg-white p-6 rounded-xl border">Belum ada koleksi bacaan yang tersedia.</p>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5">
-                {filteredItems.map((b) => (
+                {popularBooks.map((item) => (
                   <a
-                    key={b.id}
+                    key={item.id}
                     href="/login"
-                    className="group flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200 hover:shadow-lg transition"
+                    className="group bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
                   >
-                    <div className="relative aspect-[3/4] bg-gradient-to-br from-[#0f172a] to-slate-800 overflow-hidden">
-                      {b.cover_url ? (
+                    <div className="relative aspect-[3/4] bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-slate-800 overflow-hidden flex items-center justify-center">
+                      {item.cover_url ? (
                         <img
-                          src={b.cover_url}
-                          alt={b.title}
+                          src={item.cover_url}
+                          alt={item.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         />
                       ) : (
-                        <div className="p-4 h-full flex flex-col items-center justify-center text-center text-white">
-                          <div className="w-10 h-10 mb-2 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-400 font-extrabold flex items-center justify-center text-sm">
+                        <div className="p-4 text-center text-white">
+                          <div className="w-10 h-10 mx-auto mb-2 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-400 font-extrabold flex items-center justify-center text-sm">
                             S3
                           </div>
-                          <p className="text-xs font-bold line-clamp-3">{b.title}</p>
+                          <p className="text-xs font-bold line-clamp-3 text-slate-100">{item.title}</p>
                         </div>
                       )}
                       <span
-                        className={`absolute bottom-2.5 right-2.5 text-[10px] font-extrabold px-2 py-0.5 rounded shadow ${
-                          b.access_level === "PUBLIC"
-                            ? "bg-emerald-600 text-white"
-                            : "bg-blue-700 text-white"
+                        className={`absolute bottom-2.5 right-2.5 text-[10px] font-bold px-2 py-0.5 rounded shadow ${
+                          item.access_level === "PUBLIC" ? "bg-emerald-600 text-white" : "bg-blue-700 text-white"
                         }`}
                       >
-                        {b.access_level}
+                        {item.access_level}
                       </span>
                     </div>
                     <div className="p-3 flex-1 flex flex-col justify-between">
-                      <h3 className="font-bold text-xs sm:text-sm text-slate-900 line-clamp-2 group-hover:text-blue-700 transition">
-                        {b.title}
-                      </h3>
-                      <p className="text-[11px] text-slate-500 mt-1 line-clamp-1">
-                        {b.author}
+                      <div>
+                        <h3 className="font-bold text-slate-900 text-xs sm:text-sm line-clamp-1 group-hover:text-blue-700 transition">
+                          {item.title}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{item.author}</p>
+                      </div>
+                      <p className="text-[10px] font-semibold text-blue-700 mt-2">
+                        {item.categories?.name || "Umum"}
                       </p>
                     </div>
                   </a>
@@ -253,167 +240,114 @@ export default function Home() {
           </section>
         )}
 
-        {/* SECTION 1: BACAAN POPULER */}
-        <section className="space-y-5">
-          <div className="border-l-4 border-blue-700 pl-3.5">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              Bacaan Populer
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Rekomendasi Wajib Baca Minggu Ini
-            </p>
-          </div>
-
-          {loading ? (
-            <p className="text-sm text-slate-500">Memuat daftar bacaan populer...</p>
-          ) : popularItems.length === 0 ? (
-            <p className="text-sm text-slate-500 bg-slate-50 p-6 rounded-xl border">
-              Belum ada koleksi bacaan yang diterbitkan.
-            </p>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5">
-              {popularItems.map((b) => (
-                <a
-                  key={b.id}
-                  href="/login"
-                  className="group flex flex-col"
-                >
-                  <div className="relative aspect-[3/4] rounded-xl bg-gradient-to-br from-[#0f172a] to-slate-800 overflow-hidden shadow-sm border border-slate-200 group-hover:shadow-md transition">
-                    {b.cover_url ? (
-                      <img
-                        src={b.cover_url}
-                        alt={b.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                      />
-                    ) : (
-                      <div className="p-4 h-full flex flex-col items-center justify-center text-center text-white">
-                        <div className="w-10 h-10 mb-2 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-400 font-extrabold flex items-center justify-center text-sm">
-                          S3
-                        </div>
-                        <p className="text-xs font-bold line-clamp-3">{b.title}</p>
-                      </div>
-                    )}
-                    <span className="absolute top-2.5 right-2.5 bg-white/90 backdrop-blur text-[10px] font-bold text-slate-700 px-2 py-0.5 rounded shadow-sm">
-                      DDC {b.ddc_number || "-"}
-                    </span>
-                    <span
-                      className={`absolute bottom-2.5 right-2.5 text-[10px] font-extrabold px-2 py-0.5 rounded shadow ${
-                        b.access_level === "PUBLIC"
-                          ? "bg-emerald-600 text-white"
-                          : "bg-amber-500 text-slate-950"
-                      }`}
-                    >
-                      {b.access_level === "PUBLIC" ? "UMUM" : "INTERNAL"}
-                    </span>
-                  </div>
-                  <h3 className="mt-2.5 font-bold text-xs sm:text-sm text-slate-900 line-clamp-2 group-hover:text-blue-700 transition">
-                    {b.title}
-                  </h3>
-                </a>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* SECTION 2: BACAAN TERBARU */}
-        <section id="koleksi-bacaan" className="space-y-5 pt-2">
-          <div className="flex items-center justify-between gap-4">
+        {/* Bagian 2: Bacaan Terbaru / Hasil Pencarian */}
+        <section id="koleksi-bacaan">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div className="border-l-4 border-blue-700 pl-3.5">
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                Bacaan Terbaru
+                {search.trim() ? `Hasil Pencarian Bacaan (${filteredBooks.length})` : "Bacaan Terbaru"}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Jelajahi Judul-judul Paling Segar ({items.length} Koleksi)
+                {search.trim() ? `Menampilkan bacaan untuk kata kunci "${search}"` : "Jelajahi Judul-Judul Paling Segar"}
               </p>
             </div>
-            {items.length > 5 && (
+            {!search.trim() && filteredBooks.length > 5 && (
               <button
                 onClick={() => setShowAllTerbaru(!showAllTerbaru)}
-                className="border border-slate-300 hover:border-blue-700 hover:text-blue-700 text-slate-700 text-xs font-bold px-4 py-2 rounded-lg transition whitespace-nowrap"
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 shadow-sm transition"
               >
-                {showAllTerbaru ? "Tampilkan Ringkas" : "Lihat Semua"}
+                {showAllTerbaru ? "Tampilkan Ringkas" : `Lihat Semua (${filteredBooks.length})`}
               </button>
             )}
           </div>
 
           {loading ? (
-            <p className="text-sm text-slate-500">Memuat bacaan terbaru...</p>
+            <p className="text-sm text-slate-500">Memuat koleksi bacaan...</p>
           ) : displayedTerbaru.length === 0 ? (
-            <p className="text-sm text-slate-500 bg-slate-50 p-6 rounded-xl border">
-              Belum ada koleksi bacaan terbaru.
+            <p className="text-sm text-slate-500 bg-white p-6 rounded-xl border">
+              Tidak ditemukan bacaan yang sesuai dengan pencarian Anda.
             </p>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5">
-              {displayedTerbaru.map((b) => (
-                <a
-                  key={b.id}
-                  href="/login"
-                  className="group flex flex-col"
+              {displayedTerbaru.map((item) => (
+                <div
+                  key={item.id}
+                  className="group bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
                 >
-                  <div className="relative aspect-[3/4] rounded-xl bg-gradient-to-br from-[#0f172a] to-slate-800 overflow-hidden shadow-sm border border-slate-200 group-hover:shadow-md transition">
-                    {b.cover_url ? (
-                      <img
-                        src={b.cover_url}
-                        alt={b.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                      />
-                    ) : (
-                      <div className="p-4 h-full flex flex-col items-center justify-center text-center text-white">
-                        <div className="w-10 h-10 mb-2 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-400 font-extrabold flex items-center justify-center text-sm">
-                          S3
+                  <div>
+                    <div className="relative aspect-[3/4] bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-slate-800 overflow-hidden flex items-center justify-center">
+                      {item.cover_url ? (
+                        <img
+                          src={item.cover_url}
+                          alt={item.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                        />
+                      ) : (
+                        <div className="p-4 text-center text-white">
+                          <div className="w-10 h-10 mx-auto mb-2 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-400 font-extrabold flex items-center justify-center text-sm">
+                            S3
+                          </div>
+                          <p className="text-xs font-bold line-clamp-3 text-slate-100">{item.title}</p>
                         </div>
-                        <p className="text-xs font-bold line-clamp-3">{b.title}</p>
-                      </div>
-                    )}
-                    <span className="absolute top-2.5 right-2.5 bg-white/90 backdrop-blur text-[10px] font-bold text-slate-700 px-2 py-0.5 rounded shadow-sm">
-                      {b.categories?.name || "Umum"}
-                    </span>
+                      )}
+                      <span className="absolute top-2 left-2 text-[10px] font-bold text-slate-800 bg-white/90 backdrop-blur px-2 py-0.5 rounded shadow-sm">
+                        DDC {item.ddc_number || "-"}
+                      </span>
+                      <span
+                        className={`absolute bottom-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded shadow ${
+                          item.access_level === "PUBLIC" ? "bg-emerald-600 text-white" : "bg-blue-700 text-white"
+                        }`}
+                      >
+                        {item.access_level}
+                      </span>
+                    </div>
+
+                    <div className="p-3">
+                      <h3 className="font-bold text-slate-900 text-xs sm:text-sm line-clamp-2">{item.title}</h3>
+                      <p className="text-[11px] text-slate-500 line-clamp-1 mt-1">{item.author}</p>
+                      <p className="text-[10px] font-semibold text-blue-700 mt-1">{item.categories?.name || "Umum"}</p>
+                    </div>
                   </div>
-                  <h3 className="mt-2.5 font-bold text-xs sm:text-sm text-slate-900 line-clamp-2 group-hover:text-blue-700 transition">
-                    {b.title}
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
-                    {b.author}
-                  </p>
-                </a>
+
+                  <div className="px-3 pb-3 pt-1">
+                    <a
+                      href="/login"
+                      className="block w-full text-center text-xs font-bold text-white bg-[#0f172a] hover:bg-blue-700 py-2 rounded-lg transition"
+                    >
+                      Mulai Membaca
+                    </a>
+                  </div>
+                </div>
               ))}
             </div>
           )}
         </section>
 
-        {/* SECTION 3: BERITA TERBARU */}
-        <section id="berita" className="space-y-5 pt-2">
-          <div className="flex items-center justify-between gap-4">
+        {/* Bagian 3: Berita Terbaru */}
+        <section id="berita">
+          <div className="flex items-center justify-between mb-5">
             <div className="border-l-4 border-blue-700 pl-3.5">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                Berita Terbaru
-              </h2>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">Berita Terbaru</h2>
             </div>
-            <button
-              onClick={() => setSelectedBerita(BERITA_TERBARU[0])}
-              className="border border-slate-300 hover:border-blue-700 hover:text-blue-700 text-slate-700 text-xs font-bold px-4 py-2 rounded-lg transition"
-            >
-              Lihat Semua
-            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {BERITA_TERBARU.map((item) => (
+            {BERITA_TERBARU.map((news) => (
               <div
-                key={item.id}
-                onClick={() => setSelectedBerita(item)}
-                className="group relative h-72 rounded-2xl overflow-hidden shadow-sm cursor-pointer bg-slate-900"
+                key={news.id}
+                onClick={() => setSelectedBerita(news)}
+                className="cursor-pointer group relative h-64 rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition bg-slate-900"
               >
                 <img
-                  src={item.gambar}
-                  alt={item.judul}
+                  src={news.gambar}
+                  alt={news.judul}
                   className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition duration-300"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-                <div className="absolute bottom-0 left-0 right-0 p-5 text-white">
-                  <p className="text-xs text-slate-300 mb-1.5">{item.tanggal}</p>
-                  <h3 className="font-bold text-sm sm:text-base leading-snug line-clamp-3 group-hover:text-amber-300 transition">
-                    {item.judul}
+                <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
+                  <p className="text-[11px] text-slate-300 mb-1">{news.tanggal}</p>
+                  <h3 className="font-bold text-sm leading-snug line-clamp-2 group-hover:text-amber-300 transition">
+                    {news.judul}
                   </h3>
                 </div>
               </div>
@@ -421,62 +355,54 @@ export default function Home() {
           </div>
         </section>
 
-        {/* SECTION 4: BERITA LAINNYA (1 BESAR KIRI + 3 LIST KANAN) */}
-        <section className="space-y-5 pt-2">
-          <div className="flex items-center justify-between gap-4">
+        {/* Bagian 4: Berita Lainnya */}
+        <section>
+          <div className="flex items-center justify-between mb-5">
             <div className="border-l-4 border-blue-700 pl-3.5">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                Berita Lainnya
-              </h2>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">Berita Lainnya</h2>
             </div>
-            <button
-              onClick={() => setSelectedBerita(BERITA_LAINNYA_UTAMA)}
-              className="border border-slate-300 hover:border-blue-700 hover:text-blue-700 text-slate-700 text-xs font-bold px-4 py-2 rounded-lg transition"
-            >
-              Lihat Semua
-            </button>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Berita Utama di Kiri */}
             <div
-              onClick={() => setSelectedBerita(BERITA_LAINNYA_UTAMA)}
-              className="lg:col-span-6 group relative min-h-[320px] rounded-2xl overflow-hidden shadow-sm cursor-pointer bg-slate-900"
+              onClick={() => setSelectedBerita(beritaUtama)}
+              className="lg:col-span-6 cursor-pointer group relative min-h-[300px] sm:min-h-[360px] rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition bg-slate-900"
             >
               <img
-                src={BERITA_LAINNYA_UTAMA.gambar}
-                alt={BERITA_LAINNYA_UTAMA.judul}
+                src={beritaUtama.gambar}
+                alt={beritaUtama.judul}
                 className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition duration-300"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
               <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
-                <p className="text-xs text-slate-300 mb-2">
-                  {BERITA_LAINNYA_UTAMA.tanggal}
-                </p>
+                <p className="text-xs text-slate-300 mb-1.5">{beritaUtama.tanggal}</p>
                 <h3 className="font-extrabold text-lg sm:text-xl leading-snug group-hover:text-amber-300 transition">
-                  {BERITA_LAINNYA_UTAMA.judul}
+                  {beritaUtama.judul}
                 </h3>
               </div>
             </div>
 
             {/* 3 Berita Pendamping di Kanan */}
             <div className="lg:col-span-6 flex flex-col justify-between gap-4">
-              {BERITA_LAINNYA_LIST.map((b) => (
+              {beritaSamping.map((item) => (
                 <div
-                  key={b.id}
-                  onClick={() => setSelectedBerita(b)}
-                  className="group flex items-center gap-4 bg-white border border-slate-200 hover:border-blue-300 hover:shadow-md rounded-2xl p-3.5 cursor-pointer transition"
+                  key={item.id}
+                  onClick={() => setSelectedBerita(item)}
+                  className="cursor-pointer group bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm hover:shadow-md transition flex items-center gap-4"
                 >
-                  <img
-                    src={b.gambar}
-                    alt={b.judul}
-                    className="w-24 h-20 sm:w-28 sm:h-24 rounded-xl object-cover shrink-0 bg-slate-100"
-                  />
-                  <div className="space-y-1.5">
+                  <div className="w-28 sm:w-36 h-24 rounded-xl overflow-hidden shrink-0 bg-slate-200">
+                    <img
+                      src={item.gambar}
+                      alt={item.judul}
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
                     <h4 className="font-bold text-sm sm:text-base text-slate-900 line-clamp-2 group-hover:text-blue-700 transition">
-                      {b.judul}
+                      {item.judul}
                     </h4>
-                    <p className="text-xs text-slate-400">{b.tanggal}</p>
+                    <p className="text-xs text-slate-400 mt-2">{item.tanggal}</p>
                   </div>
                 </div>
               ))}
@@ -485,73 +411,47 @@ export default function Home() {
         </section>
       </main>
 
-      {/* MODAL BACA DETAIL BERITA */}
+      {/* Modal Detail Berita */}
       {selectedBerita && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border">
-            <img
-              src={selectedBerita.gambar}
-              alt={selectedBerita.judul}
-              className="w-full h-52 object-cover"
-            />
-            <div className="p-6 space-y-3">
-              <p className="text-xs font-semibold text-blue-700">
-                {selectedBerita.tanggal}
-              </p>
-              <h3 className="text-lg font-extrabold text-slate-900">
-                {selectedBerita.judul}
-              </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {selectedBerita.ringkasan}
-              </p>
-              <div className="pt-3 flex justify-end">
-                <button
-                  onClick={() => setSelectedBerita(null)}
-                  className="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-5 py-2 rounded-lg"
-                >
-                  Tutup
-                </button>
-              </div>
+        <div
+          onClick={() => setSelectedBerita(null)}
+          className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border"
+          >
+            <img src={selectedBerita.gambar} alt={selectedBerita.judul} className="w-full h-52 object-cover" />
+            <div className="p-6">
+              <p className="text-xs font-semibold text-blue-700 mb-1">{selectedBerita.tanggal}</p>
+              <h3 className="text-lg font-extrabold text-slate-900 mb-3">{selectedBerita.judul}</h3>
+              <p className="text-sm text-slate-600 leading-relaxed mb-5">{selectedBerita.ringkasan}</p>
+              <button
+                onClick={() => setSelectedBerita(null)}
+                className="w-full py-2.5 rounded-xl bg-[#0f172a] text-white text-xs font-bold hover:bg-blue-700 transition"
+              >
+                Tutup Berita
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* FOOTER & KONTAK */}
-      <footer id="kontak" className="bg-[#0f172a] text-slate-300 mt-12">
-        <div className="max-w-7xl mx-auto px-6 py-10 grid grid-cols-1 md:grid-cols-3 gap-8 text-xs">
-          <div className="space-y-2">
-            <h4 className="text-white font-extrabold text-sm">
-              Perpustakaan Digital SMK Negeri 3 Jakarta
-            </h4>
-            <p className="text-slate-400 leading-relaxed">
-              Portal layanan koleksi bacaan digital, literasi kejuruan, dan informasi kegiatan perpustakaan sekolah.
-            </p>
+      {/* Footer Kontak */}
+      <footer id="kontak" className="bg-[#0f172a] text-slate-300 border-t-4 border-amber-500 mt-12">
+        <div className="max-w-7xl mx-auto px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+          <div>
+            <p className="font-bold text-white text-sm">Perpustakaan Digital SMK Negeri 3 Jakarta</p>
+            <p className="text-slate-400 mt-1">Jl. Garuda No. 63, Kemayoran, Jakarta Pusat</p>
           </div>
-          <div className="space-y-2">
-            <h4 className="text-white font-extrabold text-sm">Alamat & Kontak</h4>
-            <p className="text-slate-400">
-              Jl. Garuda No. 63, Kemayoran, Jakarta Pusat
-            </p>
-            <p className="text-slate-400">Email: librarythree0@gmail.com</p>
-          </div>
-          <div className="space-y-2">
-            <h4 className="text-white font-extrabold text-sm">Akses Cepat</h4>
-            <div className="flex flex-col gap-1.5 text-slate-400">
-              <a href="#koleksi-bacaan" className="hover:text-white">
-                Koleksi Bacaan Digital
-              </a>
-              <a href="/login" className="hover:text-white">
-                Masuk Ruang Baca / Admin
-              </a>
-              <a href="/daftar" className="hover:text-white">
-                Pendaftaran Anggota Baru
-              </a>
-            </div>
+          <div className="flex items-center gap-4">
+            <a href="/daftar" className="text-amber-400 hover:underline font-semibold">Pendaftaran Anggota</a>
+            <span>•</span>
+            <a href="/login" className="text-white hover:underline font-semibold">Login Ruang Baca</a>
           </div>
         </div>
         <div className="border-t border-slate-800 text-center py-4 text-[11px] text-slate-500">
-          © {new Date().getFullYear()} Perpustakaan Digital SMK Negeri 3 Jakarta
+          © 2026 Perpustakaan Digital SMK Negeri 3 Jakarta
         </div>
       </footer>
     </div>
