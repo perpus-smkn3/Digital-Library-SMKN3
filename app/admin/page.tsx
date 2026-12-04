@@ -45,15 +45,14 @@ export default function AdminDashboard() {
   const [mPass, setMPass] = useState("");
   const [importing, setImporting] = useState(false);
 
-  const [newsSearch, setNewsSearch] = useState("");
   const [editNewsId, setEditNewsId] = useState<string | null>(null);
-  const [nTitle, setNTitle] = useState("");
-  const [nDate, setNDate] = useState("");
-  const [nSummary, setNSummary] = useState("");
-  const [nContent, setNContent] = useState("");
-  const [nImageFile, setNImageFile] = useState<File | null>(null);
-  const [nImageUrl, setNImageUrl] = useState("");
-  const [savingNews, setSavingNews] = useState(false);
+  const [newsTitle, setNewsTitle] = useState("");
+  const [newsSummary, setNewsSummary] = useState("");
+  const [newsContent, setNewsContent] = useState("");
+  const [newsDate, setNewsDate] = useState("");
+  const [newsImageUrl, setNewsImageUrl] = useState("");
+  const [newsImageFile, setNewsImageFile] = useState<File | null>(null);
+  const [uploadingNews, setUploadingNews] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem("digilib_user");
@@ -168,7 +167,7 @@ export default function AdminDashboard() {
           cover_url: finalCoverUrl || null,
         }).eq("id", editBookId);
         if (!error && finalPdfUrl) await supabase.from("book_files").update({ storage_path: finalPdfUrl }).eq("book_id", editBookId);
-        if (error) alert("Gagal: " + error.message); else { alert("Bacaan & cover diperbarui!"); resetBookForm(); loadAll(); }
+        if (error) alert("Gagal: " + error.message); else { alert("Buku & cover diperbarui!"); resetBookForm(); loadAll(); }
       } else {
         const { data, error } = await supabase.from("books").insert([{
           title, author, ddc_number: ddc, category_id: catId || null, access_level: access,
@@ -176,14 +175,14 @@ export default function AdminDashboard() {
         }]).select().single();
         if (!error && data) {
           await supabase.from("book_files").insert([{ book_id: data.id, storage_path: finalPdfUrl || "https://w3.org" }]);
-          alert("Bacaan & cover berhasil disimpan!"); resetBookForm(); loadAll();
+          alert("Buku & cover berhasil disimpan!"); resetBookForm(); loadAll();
         } else alert("Gagal: " + error?.message);
       }
     } finally { setUploadingBook(false); }
   };
 
   const deleteBook = async (id: string, bookTitle: string) => {
-    if (!confirm(`Hapus bacaan "${bookTitle}"?`)) return;
+    if (!confirm(`Hapus buku "${bookTitle}"?`)) return;
     await supabase.from("books").delete().eq("id", id);
     if (editBookId === id) resetBookForm();
     loadAll();
@@ -250,46 +249,41 @@ export default function AdminDashboard() {
 
   const resetNewsForm = () => {
     setEditNewsId(null);
-    setNTitle("");
-    setNDate("");
-    setNSummary("");
-    setNContent("");
-    setNImageFile(null);
-    setNImageUrl("");
+    setNewsTitle("");
+    setNewsSummary("");
+    setNewsContent("");
+    setNewsDate("");
+    setNewsImageUrl("");
+    setNewsImageFile(null);
   };
 
   const startEditNews = (n: any) => {
     setEditNewsId(n.id);
-    setNTitle(n.title || "");
-    setNDate(n.published_date || "");
-    setNSummary(n.summary || "");
-    setNContent(n.content || "");
-    setNImageUrl(n.image_url || "");
-    setNImageFile(null);
+    setNewsTitle(n.title || "");
+    setNewsSummary(n.summary || "");
+    setNewsContent(n.content || "");
+    setNewsDate(n.published_date || "");
+    setNewsImageUrl(n.image_url || "");
+    setNewsImageFile(null);
   };
 
   const saveNews = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSavingNews(true);
+    setUploadingNews(true);
     try {
-      let finalImgUrl = nImageUrl.trim();
-      if (nImageFile) {
-        const imgName = `news_${Date.now()}_${nImageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-        const { error: upErr } = await supabase.storage.from("ebooks").upload(imgName, nImageFile);
-        if (upErr) {
-          alert("Gagal mengunggah foto berita: " + upErr.message);
-          setSavingNews(false);
-          return;
-        }
+      let finalImgUrl = newsImageUrl.trim();
+      if (newsImageFile) {
+        const imgName = `news_${Date.now()}_${newsImageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const { error: imgErr } = await supabase.storage.from("ebooks").upload(imgName, newsImageFile);
+        if (imgErr) { alert("Gagal mengunggah foto berita: " + imgErr.message); setUploadingNews(false); return; }
         finalImgUrl = supabase.storage.from("ebooks").getPublicUrl(imgName).data.publicUrl;
       }
 
-      const defaultDate = nDate.trim() || new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
       const payload = {
-        title: nTitle.trim(),
-        published_date: defaultDate,
-        summary: nSummary.trim(),
-        content: nContent.trim() || nSummary.trim(),
+        title: newsTitle.trim(),
+        summary: newsSummary.trim(),
+        content: newsContent.trim() || newsSummary.trim(),
+        published_date: newsDate.trim() || new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }),
         image_url: finalImgUrl || null,
       };
 
@@ -300,23 +294,22 @@ export default function AdminDashboard() {
       } else {
         const { error } = await supabase.from("news").insert([payload]);
         if (error) alert("Gagal menerbitkan berita: " + error.message);
-        else { alert("Berita baru berhasil diterbitkan ke Beranda!"); resetNewsForm(); loadAll(); }
+        else { alert("Berita berhasil diterbitkan!"); resetNewsForm(); loadAll(); }
       }
     } finally {
-      setSavingNews(false);
+      setUploadingNews(false);
     }
   };
 
-  const deleteNews = async (id: string, newsTitle: string) => {
-    if (!confirm(`Hapus berita "${newsTitle}"?`)) return;
+  const deleteNews = async (id: string, titleText: string) => {
+    if (!confirm(`Hapus berita "${titleText}"?`)) return;
     await supabase.from("news").delete().eq("id", id);
     if (editNewsId === id) resetNewsForm();
     loadAll();
   };
 
   const downloadTemplateCSV = () => {
-    const csv = "NIK,email,password,full_name,phone,BIRTH_DATE,GENDER,ADDRESS,member_code,class_name
-3171012345678901,siti@email.com,siswa123,Siti Rahmawati,081234567890,2008-05-14,Perempuan,Jl. Garuda No. 10 Kemayoran,219395,XI AKL 1";
+    const csv = "NIK,email,password,full_name,phone,BIRTH_DATE,GENDER,ADDRESS,member_code,class_name\n3171012345678901,siti@email.com,siswa123,Siti Rahmawati,081234567890,2008-05-14,Perempuan,Jl. Garuda No. 10 Kemayoran,219395,XI AKL 1";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); a.download = "template_anggota_smkn3.csv"; a.click();
   };
 
@@ -326,9 +319,7 @@ export default function AdminDashboard() {
     setImporting(true);
     try {
       const text = await file.text();
-      const rows = text.split(/
-?
-/).filter((l) => l.trim() !== "").slice(1).map((line) => {
+      const rows = text.split(/\r?\n/).filter((l) => l.trim() !== "").slice(1).map((line) => {
         const cols = line.split(line.includes(";") ? ";" : ",").map((c) => c.trim().replace(/^"|"$/g, ""));
         return {
           NIK: cols.at(0) || null,
@@ -354,14 +345,12 @@ export default function AdminDashboard() {
 
   const exportSessionsCSV = () => {
     if (userSummaries.length === 0) { alert("Belum ada data aktivitas."); return; }
-    const header = "ID Anggota,Nama Pembaca,Kelas/Jurusan,Total Kunjungan (Hari),Jumlah Bacaan Dibaca,Total Waktu Baca,Rincian Judul Bacaan
-";
+    const header = "ID Anggota,Nama Pembaca,Kelas/Jurusan,Total Kunjungan (Hari),Jumlah Buku Dibaca,Total Waktu Baca,Rincian Judul Buku\n";
     const rows = userSummaries.map((u) => {
       const rincian = u.bookList.map((b: any) => `${b.title} (${b.readCount}x)`).join("; ");
       return `"${u.memberCode}","${u.fullName}","${u.className}",${u.totalVisits},${u.totalReads},"${formatJamMenit(u.totalSeconds)}","${rincian.replace(/"/g, '""')}"`;
-    }).join("
-");
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + header + rows], { type: "text/csv;charset=utf-8;" })); a.download = `laporan_baca_user_smkn3_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    }).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" })); a.download = `laporan_baca_user_smkn3_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
   };
 
   const filteredBooks = books.filter((b) =>
@@ -377,21 +366,15 @@ export default function AdminDashboard() {
     (m.email || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
     (m.phone || "").toLowerCase().includes(memberSearch.toLowerCase())
   );
-  const filteredNews = newsList.filter((n) =>
-    (n.title || "").toLowerCase().includes(newsSearch.toLowerCase()) ||
-    (n.summary || "").toLowerCase().includes(newsSearch.toLowerCase())
-  );
 
   const exportMembersCSV = () => {
     if (filteredMembers.length === 0) { alert("Belum ada data anggota."); return; }
-    const header = "NIK,Email,Password,Nama,No Telp,Tanggal Lahir,Jenis Kelamin,Alamat,NIS / ID Anggota,Kelas / Status,Tipe Anggota,Status Akun
-";
+    const header = "NIK,Email,Password,Nama,No Telp,Tanggal Lahir,Jenis Kelamin,Alamat,NIS / ID Anggota,Kelas / Status,Tipe Anggota,Status Akun\n";
     const rows = filteredMembers.map((m) =>
       `"${m.NIK || "-"}","${m.email || "-"}","${m.password_hash || "-"}","${(m.full_name || "").replace(/"/g, '""')}","${m.phone || "-"}","${m.BIRTH_DATE || "-"}","${m.GENDER || "-"}","${(m.ADDRESS || "-").replace(/"/g, '""')}","${m.member_code || ""}","${m.class_name || "-"}","${m.member_type || ""}","${m.status || ""}"`
-    ).join("
-");
+    ).join("\n");
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + header + rows], { type: "text/csv;charset=utf-8;" }));
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" }));
     a.download = `daftar_anggota_smkn3_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
   };
@@ -412,11 +395,11 @@ export default function AdminDashboard() {
       </header>
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Koleksi Bacaan</p><p className="text-xl font-bold">{books.length}</p></div>
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Anggota</p><p className="text-xl font-bold">{members.length}</p></div>
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Total Sesi Baca</p><p className="text-xl font-bold text-amber-600">{sessions.length}</p></div>
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Berita & Info</p><p className="text-xl font-bold text-blue-800">{newsList.length}</p></div>
+          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Berita Terbit</p><p className="text-xl font-bold text-blue-700">{newsList.length}</p></div>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -450,7 +433,7 @@ export default function AdminDashboard() {
                     <th className="p-3">Nama Pembaca</th>
                     <th className="p-3">Kelas / Jurusan</th>
                     <th className="p-3">Total Kunjungan</th>
-                    <th className="p-3">Jumlah Bacaan</th>
+                    <th className="p-3">Jumlah Bacaan Dibaca</th>
                     <th className="p-3">Total Waktu</th>
                   </tr>
                 </thead>
@@ -482,7 +465,7 @@ export default function AdminDashboard() {
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
             <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border">
               <div className="p-4 border-b bg-slate-50 flex justify-between items-center">
-                <h3 className="font-bold text-sm text-[#0f172a]">Bacaan yang dibuka: <span className="text-blue-800">{detailUser.fullName}</span> ({detailUser.memberCode})</h3>
+                <h3 className="font-bold text-sm text-[#0f172a]">Bacaan yang dibaca: <span className="text-blue-800">{detailUser.fullName}</span> ({detailUser.memberCode})</h3>
                 <button onClick={() => setDetailUser(null)} className="text-slate-400 hover:text-red-600 font-bold text-base">✕</button>
               </div>
               <div className="p-4 overflow-x-auto max-h-[65vh]">
@@ -644,44 +627,43 @@ export default function AdminDashboard() {
           <div className="grid md:grid-cols-3 gap-6">
             <form onSubmit={saveNews} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
               <div className="flex justify-between items-center">
-                <h2 className="font-bold text-sm">{editNewsId ? "Edit Berita & Foto" : "Tambah Berita Baru"}</h2>
+                <h2 className="font-bold text-sm">{editNewsId ? "Edit Berita" : "Tambah Berita Baru"}</h2>
                 {editNewsId && <button type="button" onClick={resetNewsForm} className="text-red-600 font-bold underline">Batal</button>}
               </div>
-              <input required placeholder="Judul Berita / Kegiatan" value={nTitle} onChange={(e) => setNTitle(e.target.value)} className="w-full border p-2 rounded" />
-              <input placeholder="Tanggal (misal: 4 Desember 2026)" value={nDate} onChange={(e) => setNDate(e.target.value)} className="w-full border p-2 rounded" />
-              <textarea required rows={3} placeholder="Ringkasan Singkat (tampil di kartu beranda)..." value={nSummary} onChange={(e) => setNSummary(e.target.value)} className="w-full border p-2 rounded" />
-              <textarea rows={4} placeholder="Isi Berita Lengkap (tampil saat berita diklik)..." value={nContent} onChange={(e) => setNContent(e.target.value)} className="w-full border p-2 rounded" />
+              <input required placeholder="Judul Berita" value={newsTitle} onChange={(e) => setNewsTitle(e.target.value)} className="w-full border p-2 rounded" />
+              <input placeholder="Tanggal Terbit (misal: 4 Desember 2026)" value={newsDate} onChange={(e) => setNewsDate(e.target.value)} className="w-full border p-2 rounded" />
+              <textarea required rows={3} placeholder="Ringkasan Singkat Berita (tampil di kartu beranda)" value={newsSummary} onChange={(e) => setNewsSummary(e.target.value)} className="w-full border p-2 rounded" />
+              <textarea rows={4} placeholder="Isi Lengkap Berita (tampil saat berita diklik)" value={newsContent} onChange={(e) => setNewsContent(e.target.value)} className="w-full border p-2 rounded" />
               <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
                 <label className="block font-bold text-blue-950">{editNewsId ? "Ganti Foto Kegiatan (JPG/PNG):" : "Unggah Foto Kegiatan (JPG/PNG):"}</label>
-                <input type="file" accept="image/*" onChange={(e) => setNImageFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
-                {nImageFile && <p className="text-[11px] text-emerald-700 font-semibold">Foto terpilih: {nImageFile.name}</p>}
+                <input type="file" accept="image/*" onChange={(e) => setNewsImageFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
+                {newsImageFile && <p className="text-[11px] text-emerald-700 font-semibold">Foto terpilih: {newsImageFile.name}</p>}
               </div>
-              <input placeholder="Atau tempel Link URL Foto (opsional)" value={nImageUrl} onChange={(e) => setNImageUrl(e.target.value)} className="w-full border p-2 rounded" />
-              <button disabled={savingNews} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">
-                {savingNews ? "Menyimpan..." : editNewsId ? "Simpan Perubahan Berita" : "+ Terbitkan Berita ke Beranda"}
+              <input placeholder="Atau tempel Link URL Gambar (opsional)" value={newsImageUrl} onChange={(e) => setNewsImageUrl(e.target.value)} className="w-full border p-2 rounded" />
+              <button disabled={uploadingNews} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">
+                {uploadingNews ? "Menyimpan..." : editNewsId ? "Simpan Perubahan Berita" : "+ Terbitkan Berita"}
               </button>
             </form>
 
             <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
-              <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
-                <input type="text" value={newsSearch} onChange={(e) => setNewsSearch(e.target.value)} placeholder="Cari judul atau isi berita..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
-                {newsSearch && <button onClick={() => setNewsSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
+              <div className="p-3 bg-slate-50 border-b">
+                <h3 className="font-bold text-xs text-slate-700">Daftar Berita & Kegiatan Perpustakaan ({newsList.length})</h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b">
                     <tr>
                       <th className="p-3">Foto</th>
-                      <th className="p-3">Tanggal</th>
                       <th className="p-3">Judul & Ringkasan</th>
+                      <th className="p-3">Tanggal</th>
                       <th className="p-3">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {filteredNews.length === 0 ? (
-                      <tr><td colSpan={4} className="p-4 text-center text-slate-400">Belum ada berita tersimpan.</td></tr>
-                    ) : filteredNews.map((n) => (
-                      <tr key={n.id} className="hover:bg-slate-50">
+                    {newsList.length === 0 ? (
+                      <tr><td colSpan={4} className="p-4 text-center text-slate-400">Belum ada berita yang diterbitkan.</td></tr>
+                    ) : newsList.map((n) => (
+                      <tr key={n.id}>
                         <td className="p-3">
                           {n.image_url ? (
                             <img src={n.image_url} alt={n.title} className="w-16 h-11 object-cover rounded border" />
@@ -689,14 +671,14 @@ export default function AdminDashboard() {
                             <span className="text-[10px] text-slate-400">Tanpa foto</span>
                           )}
                         </td>
-                        <td className="p-3 whitespace-nowrap text-slate-500">{n.published_date}</td>
                         <td className="p-3">
                           <div className="font-bold text-[#0f172a]">{n.title}</div>
-                          <div className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{n.summary}</div>
+                          <div className="text-[11px] text-slate-500 line-clamp-2">{n.summary}</div>
                         </td>
-                        <td className="p-3 flex gap-1.5">
-                          <button onClick={() => startEditNews(n)} className="bg-blue-100 hover:bg-blue-200 text-blue-800 px-2 py-1 rounded font-bold">Edit</button>
-                          <button onClick={() => deleteNews(n.id, n.title)} className="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded font-bold">Hapus</button>
+                        <td className="p-3 whitespace-nowrap text-slate-600">{n.published_date}</td>
+                        <td className="p-3 flex gap-1.5 whitespace-nowrap">
+                          <button onClick={() => startEditNews(n)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button>
+                          <button onClick={() => deleteNews(n.id, n.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button>
                         </td>
                       </tr>
                     ))}
