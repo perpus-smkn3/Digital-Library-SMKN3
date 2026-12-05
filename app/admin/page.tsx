@@ -25,6 +25,7 @@ export default function AdminDashboard() {
   const [ddc, setDdc] = useState("");
   const [catId, setCatId] = useState("");
   const [access, setAccess] = useState("PUBLIC");
+  const [targetClasses, setTargetClasses] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverUrl, setCoverUrl] = useState("");
   const [pdfFile, setPdfFile] = useState<File | null>(null);
@@ -46,13 +47,13 @@ export default function AdminDashboard() {
   const [importing, setImporting] = useState(false);
 
   const [editNewsId, setEditNewsId] = useState<string | null>(null);
-  const [newsTitle, setNewsTitle] = useState("");
-  const [newsSummary, setNewsSummary] = useState("");
-  const [newsContent, setNewsContent] = useState("");
-  const [newsDate, setNewsDate] = useState("");
-  const [newsImageUrl, setNewsImageUrl] = useState("");
-  const [newsImageFile, setNewsImageFile] = useState<File | null>(null);
-  const [uploadingNews, setUploadingNews] = useState(false);
+  const [nTitle, setNTitle] = useState("");
+  const [nDate, setNDate] = useState("");
+  const [nSummary, setNSummary] = useState("");
+  const [nContent, setNContent] = useState("");
+  const [nImageFile, setNImageFile] = useState<File | null>(null);
+  const [nImageUrl, setNImageUrl] = useState("");
+  const [savingNews, setSavingNews] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem("digilib_user");
@@ -109,7 +110,7 @@ export default function AdminDashboard() {
     const bKey = s.books?.id || s.book_id || "book";
     if (!u.booksMap.has(bKey)) {
       u.booksMap.set(bKey, {
-        title: s.books?.title || "Buku Dihapus",
+        title: s.books?.title || "Bacaan Dihapus",
         readCount: 0,
         durationSeconds: 0,
         lastRead: s.started_at || s.read_date || "-",
@@ -131,12 +132,13 @@ export default function AdminDashboard() {
 
   const resetBookForm = () => {
     setEditBookId(null); setTitle(""); setAuthor(""); setDdc("");
-    setCoverUrl(""); setCoverFile(null); setPdfUrl(""); setPdfFile(null);
+    setTargetClasses(""); setCoverUrl(""); setCoverFile(null); setPdfUrl(""); setPdfFile(null);
   };
 
   const startEditBook = (b: any) => {
     setEditBookId(b.id); setTitle(b.title || ""); setAuthor(b.author || ""); setDdc(b.ddc_number || "");
     setCatId(b.category_id || ""); setAccess(b.access_level || "PUBLIC");
+    setTargetClasses(b.target_classes || "");
     setCoverUrl(b.cover_url || ""); setCoverFile(null);
     setPdfUrl(b.book_files?.at(0)?.storage_path || ""); setPdfFile(null);
   };
@@ -161,28 +163,32 @@ export default function AdminDashboard() {
         finalPdfUrl = supabase.storage.from("ebooks").getPublicUrl(fileName).data.publicUrl;
       }
 
+      const bookPayload = {
+        title,
+        author,
+        ddc_number: ddc,
+        category_id: catId || null,
+        access_level: access,
+        target_classes: targetClasses.trim() || null,
+        cover_url: finalCoverUrl || null,
+      };
+
       if (editBookId) {
-        const { error } = await supabase.from("books").update({
-          title, author, ddc_number: ddc, category_id: catId || null, access_level: access,
-          cover_url: finalCoverUrl || null,
-        }).eq("id", editBookId);
+        const { error } = await supabase.from("books").update(bookPayload).eq("id", editBookId);
         if (!error && finalPdfUrl) await supabase.from("book_files").update({ storage_path: finalPdfUrl }).eq("book_id", editBookId);
-        if (error) alert("Gagal: " + error.message); else { alert("Buku & cover diperbarui!"); resetBookForm(); loadAll(); }
+        if (error) alert("Gagal: " + error.message); else { alert("Bacaan & cover diperbarui!"); resetBookForm(); loadAll(); }
       } else {
-        const { data, error } = await supabase.from("books").insert([{
-          title, author, ddc_number: ddc, category_id: catId || null, access_level: access,
-          cover_url: finalCoverUrl || null,
-        }]).select().single();
+        const { data, error } = await supabase.from("books").insert([bookPayload]).select().single();
         if (!error && data) {
           await supabase.from("book_files").insert([{ book_id: data.id, storage_path: finalPdfUrl || "https://w3.org" }]);
-          alert("Buku & cover berhasil disimpan!"); resetBookForm(); loadAll();
+          alert("Bacaan & cover berhasil disimpan!"); resetBookForm(); loadAll();
         } else alert("Gagal: " + error?.message);
       }
     } finally { setUploadingBook(false); }
   };
 
   const deleteBook = async (id: string, bookTitle: string) => {
-    if (!confirm(`Hapus buku "${bookTitle}"?`)) return;
+    if (!confirm(`Hapus bacaan "${bookTitle}"?`)) return;
     await supabase.from("books").delete().eq("id", id);
     if (editBookId === id) resetBookForm();
     loadAll();
@@ -248,61 +254,48 @@ export default function AdminDashboard() {
   };
 
   const resetNewsForm = () => {
-    setEditNewsId(null);
-    setNewsTitle("");
-    setNewsSummary("");
-    setNewsContent("");
-    setNewsDate("");
-    setNewsImageUrl("");
-    setNewsImageFile(null);
+    setEditNewsId(null); setNTitle(""); setNDate(""); setNSummary("");
+    setNContent(""); setNImageFile(null); setNImageUrl("");
   };
 
   const startEditNews = (n: any) => {
-    setEditNewsId(n.id);
-    setNewsTitle(n.title || "");
-    setNewsSummary(n.summary || "");
-    setNewsContent(n.content || "");
-    setNewsDate(n.published_date || "");
-    setNewsImageUrl(n.image_url || "");
-    setNewsImageFile(null);
+    setEditNewsId(n.id); setNTitle(n.title || ""); setNDate(n.published_date || "");
+    setNSummary(n.summary || ""); setNContent(n.content || "");
+    setNImageUrl(n.image_url || ""); setNImageFile(null);
   };
 
   const saveNews = async (e: React.FormEvent) => {
     e.preventDefault();
-    setUploadingNews(true);
+    setSavingNews(true);
     try {
-      let finalImgUrl = newsImageUrl.trim();
-      if (newsImageFile) {
-        const imgName = `news_${Date.now()}_${newsImageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-        const { error: imgErr } = await supabase.storage.from("ebooks").upload(imgName, newsImageFile);
-        if (imgErr) { alert("Gagal mengunggah foto berita: " + imgErr.message); setUploadingNews(false); return; }
+      let finalImgUrl = nImageUrl.trim();
+      if (nImageFile) {
+        const imgName = `news_${Date.now()}_${nImageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const { error: upErr } = await supabase.storage.from("ebooks").upload(imgName, nImageFile);
+        if (upErr) { alert("Gagal unggah foto berita: " + upErr.message); setSavingNews(false); return; }
         finalImgUrl = supabase.storage.from("ebooks").getPublicUrl(imgName).data.publicUrl;
       }
 
       const payload = {
-        title: newsTitle.trim(),
-        summary: newsSummary.trim(),
-        content: newsContent.trim() || newsSummary.trim(),
-        published_date: newsDate.trim() || new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }),
+        title: nTitle.trim(),
+        published_date: nDate.trim() || new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }),
+        summary: nSummary.trim(),
+        content: nContent.trim() || nSummary.trim(),
         image_url: finalImgUrl || null,
       };
 
       if (editNewsId) {
         const { error } = await supabase.from("news").update(payload).eq("id", editNewsId);
-        if (error) alert("Gagal memperbarui berita: " + error.message);
-        else { alert("Berita berhasil diperbarui!"); resetNewsForm(); loadAll(); }
+        if (error) alert("Gagal: " + error.message); else { alert("Berita diperbarui!"); resetNewsForm(); loadAll(); }
       } else {
         const { error } = await supabase.from("news").insert([payload]);
-        if (error) alert("Gagal menerbitkan berita: " + error.message);
-        else { alert("Berita berhasil diterbitkan!"); resetNewsForm(); loadAll(); }
+        if (error) alert("Gagal: " + error.message); else { alert("Berita diterbitkan!"); resetNewsForm(); loadAll(); }
       }
-    } finally {
-      setUploadingNews(false);
-    }
+    } finally { setSavingNews(false); }
   };
 
-  const deleteNews = async (id: string, titleText: string) => {
-    if (!confirm(`Hapus berita "${titleText}"?`)) return;
+  const deleteNews = async (id: string, newsTitle: string) => {
+    if (!confirm(`Hapus berita "${newsTitle}"?`)) return;
     await supabase.from("news").delete().eq("id", id);
     if (editNewsId === id) resetNewsForm();
     loadAll();
@@ -345,7 +338,7 @@ export default function AdminDashboard() {
 
   const exportSessionsCSV = () => {
     if (userSummaries.length === 0) { alert("Belum ada data aktivitas."); return; }
-    const header = "ID Anggota,Nama Pembaca,Kelas/Jurusan,Total Kunjungan (Hari),Jumlah Buku Dibaca,Total Waktu Baca,Rincian Judul Buku\n";
+    const header = "ID Anggota,Nama Pembaca,Kelas/Jurusan,Total Kunjungan (Hari),Jumlah Bacaan Dibaca,Total Waktu Baca,Rincian Judul Bacaan\n";
     const rows = userSummaries.map((u) => {
       const rincian = u.bookList.map((b: any) => `${b.title} (${b.readCount}x)`).join("; ");
       return `"${u.memberCode}","${u.fullName}","${u.className}",${u.totalVisits},${u.totalReads},"${formatJamMenit(u.totalSeconds)}","${rincian.replace(/"/g, '""')}"`;
@@ -356,7 +349,8 @@ export default function AdminDashboard() {
   const filteredBooks = books.filter((b) =>
     (b.title || "").toLowerCase().includes(bookSearch.toLowerCase()) ||
     (b.author || "").toLowerCase().includes(bookSearch.toLowerCase()) ||
-    (b.categories?.name || "").toLowerCase().includes(bookSearch.toLowerCase())
+    (b.categories?.name || "").toLowerCase().includes(bookSearch.toLowerCase()) ||
+    (b.target_classes || "").toLowerCase().includes(bookSearch.toLowerCase())
   );
   const filteredMembers = members.filter((m) =>
     (m.member_code || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
@@ -433,7 +427,7 @@ export default function AdminDashboard() {
                     <th className="p-3">Nama Pembaca</th>
                     <th className="p-3">Kelas / Jurusan</th>
                     <th className="p-3">Total Kunjungan</th>
-                    <th className="p-3">Jumlah Bacaan Dibaca</th>
+                    <th className="p-3">Jumlah Bacaan</th>
                     <th className="p-3">Total Waktu</th>
                   </tr>
                 </thead>
@@ -465,7 +459,7 @@ export default function AdminDashboard() {
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
             <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border">
               <div className="p-4 border-b bg-slate-50 flex justify-between items-center">
-                <h3 className="font-bold text-sm text-[#0f172a]">Bacaan yang dibaca: <span className="text-blue-800">{detailUser.fullName}</span> ({detailUser.memberCode})</h3>
+                <h3 className="font-bold text-sm text-[#0f172a]">Bacaan yang dibuka: <span className="text-blue-800">{detailUser.fullName}</span> ({detailUser.memberCode})</h3>
                 <button onClick={() => setDetailUser(null)} className="text-slate-400 hover:text-red-600 font-bold text-base">✕</button>
               </div>
               <div className="p-4 overflow-x-auto max-h-[65vh]">
@@ -505,6 +499,16 @@ export default function AdminDashboard() {
               <input placeholder="Nomor DDC (misal: 657)" value={ddc} onChange={(e) => setDdc(e.target.value)} className="w-full border p-2 rounded" />
               <select value={catId} onChange={(e) => setCatId(e.target.value)} className="w-full border p-2 rounded">{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
               <select value={access} onChange={(e) => setAccess(e.target.value)} className="w-full border p-2 rounded"><option value="PUBLIC">PUBLIC</option><option value="INTERNAL">INTERNAL</option><option value="PRIVATE">PRIVATE</option></select>
+              <div className="bg-purple-50 border border-purple-200 p-3 rounded space-y-1">
+                <label className="block font-bold text-purple-950">Khusus Kelas / Jurusan (Opsional):</label>
+                <input
+                  placeholder="Contoh: XI AKL 1, XI AKL 2 (Kosongkan jika untuk semua)"
+                  value={targetClasses}
+                  onChange={(e) => setTargetClasses(e.target.value)}
+                  className="w-full bg-white border border-purple-300 p-2 rounded"
+                />
+                <p className="text-[10px] text-purple-800">Pisahkan dengan koma jika lebih dari satu kelas. Kosongkan agar terbuka untuk semua siswa.</p>
+              </div>
               <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
                 <label className="block font-bold text-blue-950">{editBookId ? "Unggah / Ganti Gambar Cover (JPG/PNG):" : "Unggah Gambar Cover (JPG/PNG):"}</label>
                 <input type="file" accept="image/*" onChange={(e) => setCoverFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
@@ -520,17 +524,25 @@ export default function AdminDashboard() {
             </form>
             <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
               <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
-                <input type="text" value={bookSearch} onChange={(e) => setBookSearch(e.target.value)} placeholder="Cari judul bacaan, penulis, atau kategori..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
+                <input type="text" value={bookSearch} onChange={(e) => setBookSearch(e.target.value)} placeholder="Cari judul bacaan, penulis, kategori, atau target kelas..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
                 {bookSearch && <button onClick={() => setBookSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b"><tr><th className="p-3">Cover</th><th className="p-3">Judul</th><th className="p-3">Kategori</th><th className="p-3">Akses</th><th className="p-3">Aksi</th></tr></thead>
+                  <thead className="bg-slate-50 border-b"><tr><th className="p-3">Cover</th><th className="p-3">Judul & Target Kelas</th><th className="p-3">Kategori</th><th className="p-3">Akses</th><th className="p-3">Aksi</th></tr></thead>
                   <tbody className="divide-y">
                     {filteredBooks.length === 0 ? <tr><td colSpan={5} className="p-4 text-center text-slate-400">Bacaan tidak ditemukan.</td></tr> : filteredBooks.map((b) => (
                       <tr key={b.id}>
                         <td className="p-3">{b.cover_url ? <img src={b.cover_url} alt={b.title} className="w-9 h-12 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Belum ada</span>}</td>
-                        <td className="p-3 font-bold">{b.title}<div className="font-normal text-[11px] text-slate-500">{b.author}</div></td>
+                        <td className="p-3 font-bold">
+                          {b.title}
+                          <div className="font-normal text-[11px] text-slate-500">{b.author}</div>
+                          {b.target_classes && (
+                            <span className="inline-block mt-1 bg-purple-100 text-purple-800 px-2 py-0.5 rounded text-[10px] font-bold">
+                              Khusus: {b.target_classes}
+                            </span>
+                          )}
+                        </td>
                         <td className="p-3">{b.categories?.name}</td>
                         <td className="p-3 font-bold text-blue-800">{b.access_level}</td>
                         <td className="p-3 flex gap-2"><button onClick={() => startEditBook(b)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteBook(b.id, b.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
@@ -630,56 +642,30 @@ export default function AdminDashboard() {
                 <h2 className="font-bold text-sm">{editNewsId ? "Edit Berita" : "Tambah Berita Baru"}</h2>
                 {editNewsId && <button type="button" onClick={resetNewsForm} className="text-red-600 font-bold underline">Batal</button>}
               </div>
-              <input required placeholder="Judul Berita" value={newsTitle} onChange={(e) => setNewsTitle(e.target.value)} className="w-full border p-2 rounded" />
-              <input placeholder="Tanggal Terbit (misal: 4 Desember 2026)" value={newsDate} onChange={(e) => setNewsDate(e.target.value)} className="w-full border p-2 rounded" />
-              <textarea required rows={3} placeholder="Ringkasan Singkat Berita (tampil di kartu beranda)" value={newsSummary} onChange={(e) => setNewsSummary(e.target.value)} className="w-full border p-2 rounded" />
-              <textarea rows={4} placeholder="Isi Lengkap Berita (tampil saat berita diklik)" value={newsContent} onChange={(e) => setNewsContent(e.target.value)} className="w-full border p-2 rounded" />
+              <input required placeholder="Judul Berita / Kegiatan" value={nTitle} onChange={(e) => setNTitle(e.target.value)} className="w-full border p-2 rounded" />
+              <input placeholder="Tanggal (misal: 5 Desember 2026)" value={nDate} onChange={(e) => setNDate(e.target.value)} className="w-full border p-2 rounded" />
+              <textarea required rows={3} placeholder="Ringkasan Singkat (tampil di kartu depan)" value={nSummary} onChange={(e) => setNSummary(e.target.value)} className="w-full border p-2 rounded" />
+              <textarea rows={4} placeholder="Isi Berita Lengkap (tampil saat diklik)" value={nContent} onChange={(e) => setNContent(e.target.value)} className="w-full border p-2 rounded" />
               <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
                 <label className="block font-bold text-blue-950">{editNewsId ? "Ganti Foto Kegiatan (JPG/PNG):" : "Unggah Foto Kegiatan (JPG/PNG):"}</label>
-                <input type="file" accept="image/*" onChange={(e) => setNewsImageFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
-                {newsImageFile && <p className="text-[11px] text-emerald-700 font-semibold">Foto terpilih: {newsImageFile.name}</p>}
+                <input type="file" accept="image/*" onChange={(e) => setNImageFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
+                {nImageFile && <p className="text-[11px] text-emerald-700 font-semibold">Foto terpilih: {nImageFile.name}</p>}
               </div>
-              <input placeholder="Atau tempel Link URL Gambar (opsional)" value={newsImageUrl} onChange={(e) => setNewsImageUrl(e.target.value)} className="w-full border p-2 rounded" />
-              <button disabled={uploadingNews} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">
-                {uploadingNews ? "Menyimpan..." : editNewsId ? "Simpan Perubahan Berita" : "+ Terbitkan Berita"}
-              </button>
+              <input placeholder="Atau tempel Link URL Gambar (opsional)" value={nImageUrl} onChange={(e) => setNImageUrl(e.target.value)} className="w-full border p-2 rounded" />
+              <button disabled={savingNews} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">{savingNews ? "Menyimpan..." : editNewsId ? "Simpan Perubahan Berita" : "+ Terbitkan Berita"}</button>
             </form>
-
-            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
-              <div className="p-3 bg-slate-50 border-b">
-                <h3 className="font-bold text-xs text-slate-700">Daftar Berita & Kegiatan Perpustakaan ({newsList.length})</h3>
-              </div>
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden">
+              <div className="p-3 bg-slate-50 border-b font-bold text-xs">Daftar Berita & Kegiatan Perpustakaan ({newsList.length})</div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b">
-                    <tr>
-                      <th className="p-3">Foto</th>
-                      <th className="p-3">Judul & Ringkasan</th>
-                      <th className="p-3">Tanggal</th>
-                      <th className="p-3">Aksi</th>
-                    </tr>
-                  </thead>
+                  <thead className="bg-slate-50 border-b"><tr><th className="p-3">Foto</th><th className="p-3">Judul & Ringkasan</th><th className="p-3">Tanggal</th><th className="p-3">Aksi</th></tr></thead>
                   <tbody className="divide-y">
-                    {newsList.length === 0 ? (
-                      <tr><td colSpan={4} className="p-4 text-center text-slate-400">Belum ada berita yang diterbitkan.</td></tr>
-                    ) : newsList.map((n) => (
+                    {newsList.length === 0 ? <tr><td colSpan={4} className="p-4 text-center text-slate-400">Belum ada berita.</td></tr> : newsList.map((n) => (
                       <tr key={n.id}>
-                        <td className="p-3">
-                          {n.image_url ? (
-                            <img src={n.image_url} alt={n.title} className="w-16 h-11 object-cover rounded border" />
-                          ) : (
-                            <span className="text-[10px] text-slate-400">Tanpa foto</span>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          <div className="font-bold text-[#0f172a]">{n.title}</div>
-                          <div className="text-[11px] text-slate-500 line-clamp-2">{n.summary}</div>
-                        </td>
-                        <td className="p-3 whitespace-nowrap text-slate-600">{n.published_date}</td>
-                        <td className="p-3 flex gap-1.5 whitespace-nowrap">
-                          <button onClick={() => startEditNews(n)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button>
-                          <button onClick={() => deleteNews(n.id, n.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button>
-                        </td>
+                        <td className="p-3">{n.image_url ? <img src={n.image_url} alt={n.title} className="w-14 h-10 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Tanpa foto</span>}</td>
+                        <td className="p-3"><div className="font-bold">{n.title}</div><div className="text-[11px] text-slate-500 line-clamp-2">{n.summary}</div></td>
+                        <td className="p-3 whitespace-nowrap">{n.published_date}</td>
+                        <td className="p-3 flex gap-2"><button onClick={() => startEditNews(n)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteNews(n.id, n.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
                       </tr>
                     ))}
                   </tbody>
