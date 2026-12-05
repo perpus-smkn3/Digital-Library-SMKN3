@@ -24,6 +24,18 @@ export default function MemberDashboard() {
     loadData(user);
   }, [router]);
 
+  const isAllowedForClass = (book: any, user: any) => {
+    const rawTarget = (book.target_classes || "").trim();
+    if (!rawTarget) return true;
+    const userClass = (user.class_name || "").trim().toLowerCase();
+    if (!userClass) return false;
+    const targets = rawTarget
+      .split(",")
+      .map((t: string) => t.trim().toLowerCase())
+      .filter(Boolean);
+    return targets.some((t: string) => userClass === t || userClass.includes(t));
+  };
+
   const loadData = async (u: any) => {
     let q = supabase.from("books").select("*, categories(name), book_files(storage_path)").order("created_at", { ascending: false });
     q = u.member_type === "MEMBER_UMUM" ? q.eq("access_level", "PUBLIC") : q.in("access_level", ["PUBLIC", "INTERNAL"]);
@@ -31,7 +43,10 @@ export default function MemberDashboard() {
       q,
       supabase.from("reading_sessions").select("*, books(title)").eq("member_id", u.id).order("started_at", { ascending: false }),
     ]);
-    if (bRes.data) setBooks(bRes.data);
+    if (bRes.data) {
+      const filtered = bRes.data.filter((b: any) => isAllowedForClass(b, u));
+      setBooks(filtered);
+    }
     if (hRes.data) setHistory(hRes.data);
   };
 
@@ -66,18 +81,13 @@ export default function MemberDashboard() {
     setPaused(false);
     lastAct.current = Date.now();
     setActiveBook(book);
-
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from("reading_sessions")
       .insert([{ member_id: member.id, book_id: book.id, status: "SEDANG_MEMBACA" }])
       .select()
       .single();
-
     if (data) {
       setSessionId(data.id);
-    } else if (error) {
-      console.error("Gagal mencatat sesi baca:", error.message);
-      setSessionId(null);
     }
   };
 
@@ -131,9 +141,9 @@ export default function MemberDashboard() {
       ) : (
         <main className="max-w-6xl mx-auto p-6 space-y-8">
           <section>
-            <h2 className="font-bold text-lg text-[#0f172a] mb-4">Koleksi Buku Tersedia Untuk Anda ({books.length})</h2>
+            <h2 className="font-bold text-lg text-[#0f172a] mb-4">Koleksi Bacaan Tersedia Untuk Anda ({books.length})</h2>
             {books.length === 0 ? (
-              <p className="text-xs text-slate-500 bg-white p-6 rounded-xl border">Belum ada buku yang diunggah oleh Admin Perpustakaan.</p>
+              <p className="text-xs text-slate-500 bg-white p-6 rounded-xl border">Belum ada bacaan yang tersedia untuk kelas Anda.</p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 {books.map((b) => (
@@ -150,7 +160,7 @@ export default function MemberDashboard() {
                             <p className="text-xs font-bold line-clamp-3 text-slate-100">{b.title}</p>
                           </div>
                         )}
-                        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1">
                           <span className="text-[10px] font-bold text-slate-800 bg-white/90 backdrop-blur px-2 py-0.5 rounded shadow-sm">
                             DDC {b.ddc_number || "-"}
                           </span>
@@ -158,6 +168,13 @@ export default function MemberDashboard() {
                             {b.access_level}
                           </span>
                         </div>
+                        {b.target_classes && (
+                          <div className="absolute bottom-2 left-2 right-2">
+                            <span className="inline-block text-[10px] font-bold bg-amber-400 text-[#0f172a] px-2 py-0.5 rounded shadow">
+                              Khusus: {b.target_classes}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="p-4">
@@ -181,7 +198,7 @@ export default function MemberDashboard() {
           <section className="bg-white rounded-xl border overflow-x-auto">
             <div className="p-4 border-b"><h2 className="font-bold text-sm">Riwayat & Durasi Membaca Saya</h2></div>
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b"><tr><th className="p-3">Judul Buku</th><th className="p-3">Tanggal</th><th className="p-3">Durasi Aktif</th><th className="p-3">Status</th></tr></thead>
+              <thead className="bg-slate-50 border-b"><tr><th className="p-3">Judul Bacaan</th><th className="p-3">Tanggal</th><th className="p-3">Durasi Aktif</th><th className="p-3">Status</th></tr></thead>
               <tbody className="divide-y">
                 {history.map((h) => (
                   <tr key={h.id}>
