@@ -7,8 +7,9 @@ import { supabase } from "@/lib/supabase";
 export default function AdminDashboard() {
   const router = useRouter();
   const [admin, setAdmin] = useState<any>(null);
-  const [tab, setTab] = useState<"MONITOR" | "BUKU" | "ANGGOTA" | "BERITA">("MONITOR");
+  const [tab, setTab] = useState<"MONITOR" | "BUKU" | "FISIK" | "ANGGOTA" | "BERITA">("MONITOR");
   const [books, setBooks] = useState<any[]>([]);
+  const [physicalBooks, setPhysicalBooks] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -31,6 +32,18 @@ export default function AdminDashboard() {
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [pdfUrl, setPdfUrl] = useState("");
   const [uploadingBook, setUploadingBook] = useState(false);
+
+  const [physSearch, setPhysSearch] = useState("");
+  const [editPhysId, setEditPhysId] = useState<string | null>(null);
+  const [pTitle, setPTitle] = useState("");
+  const [pAuthor, setPAuthor] = useState("");
+  const [pDdc, setPDdc] = useState("");
+  const [pCatId, setPCatId] = useState("");
+  const [pShelf, setPShelf] = useState("");
+  const [pStock, setPStock] = useState<number>(1);
+  const [pCoverFile, setPCoverFile] = useState<File | null>(null);
+  const [pCoverUrl, setPCoverUrl] = useState("");
+  const [savingPhys, setSavingPhys] = useState(false);
 
   const [memberSearch, setMemberSearch] = useState("");
   const [editMemberId, setEditMemberId] = useState<string | null>(null);
@@ -65,15 +78,21 @@ export default function AdminDashboard() {
   }, [router]);
 
   const loadAll = async () => {
-    const [c, b, m, s, n] = await Promise.all([
+    const [c, b, pb, m, s, n] = await Promise.all([
       supabase.from("categories").select("*").order("name"),
       supabase.from("books").select("*, categories(name), book_files(id, storage_path)").order("created_at", { ascending: false }),
+      supabase.from("physical_books").select("*, categories(name)").order("created_at", { ascending: false }),
       supabase.from("members").select("*").order("registered_at", { ascending: false }),
       supabase.from("reading_sessions").select("*, members(id, member_code, full_name, class_name), books(id, title)").order("started_at", { ascending: false }),
       supabase.from("news").select("*").order("created_at", { ascending: false }),
     ]);
-    if (c.data) { setCategories(c.data); if (c.data.at(0) && !catId) setCatId(c.data.at(0).id); }
+    if (c.data) {
+      setCategories(c.data);
+      if (c.data.at(0) && !catId) setCatId(c.data.at(0).id);
+      if (c.data.at(0) && !pCatId) setPCatId(c.data.at(0).id);
+    }
     if (b.data) setBooks(b.data);
+    if (pb.data) setPhysicalBooks(pb.data);
     if (m.data) setMembers(m.data);
     if (s.data) setSessions(s.data);
     if (n.data) setNewsList(n.data);
@@ -191,6 +210,62 @@ export default function AdminDashboard() {
     if (!confirm(`Hapus bacaan "${bookTitle}"?`)) return;
     await supabase.from("books").delete().eq("id", id);
     if (editBookId === id) resetBookForm();
+    loadAll();
+  };
+
+  const resetPhysForm = () => {
+    setEditPhysId(null); setPTitle(""); setPAuthor(""); setPDdc("");
+    setPShelf(""); setPStock(1); setPCoverUrl(""); setPCoverFile(null);
+  };
+
+  const startEditPhys = (pb: any) => {
+    setEditPhysId(pb.id);
+    setPTitle(pb.title || "");
+    setPAuthor(pb.author || "");
+    setPDdc(pb.ddc_number || "");
+    setPCatId(pb.category_id || "");
+    setPShelf(pb.shelf_location || "");
+    setPStock(pb.stock_count ?? 1);
+    setPCoverUrl(pb.cover_url || "");
+    setPCoverFile(null);
+  };
+
+  const savePhysBook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPhys(true);
+    try {
+      let finalCoverUrl = pCoverUrl.trim();
+      if (pCoverFile) {
+        const covName = `phys_${Date.now()}_${pCoverFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const { error: covErr } = await supabase.storage.from("ebooks").upload(covName, pCoverFile);
+        if (covErr) { alert("Gagal mengunggah Cover Buku Fisik: " + covErr.message); setSavingPhys(false); return; }
+        finalCoverUrl = supabase.storage.from("ebooks").getPublicUrl(covName).data.publicUrl;
+      }
+
+      const payload = {
+        title: pTitle.trim(),
+        author: pAuthor.trim(),
+        ddc_number: pDdc.trim() || null,
+        category_id: pCatId || null,
+        shelf_location: pShelf.trim(),
+        stock_count: Number(pStock) || 0,
+        cover_url: finalCoverUrl || null,
+      };
+
+      if (editPhysId) {
+        const { error } = await supabase.from("physical_books").update(payload).eq("id", editPhysId);
+        if (error) alert("Gagal: " + error.message); else { alert("Data buku fisik diperbarui!"); resetPhysForm(); loadAll(); }
+      } else {
+        const { error } = await supabase.from("physical_books").insert([payload]);
+        if (error) alert("Gagal: " + error.message); else { alert("Buku fisik berhasil ditambahkan!"); resetPhysForm(); loadAll(); }
+      }
+    } finally { setSavingPhys(false); }
+  };
+
+  const deletePhysBook = async (id: string, bookTitle: string) => {
+    if (!confirm(`Hapus buku fisik "${bookTitle}"?`)) return;
+    await supabase.from("physical_books").delete().eq("id", id);
+    if (editPhysId === id) resetPhysForm();
     loadAll();
   };
 
@@ -352,6 +427,15 @@ export default function AdminDashboard() {
     (b.categories?.name || "").toLowerCase().includes(bookSearch.toLowerCase()) ||
     (b.target_classes || "").toLowerCase().includes(bookSearch.toLowerCase())
   );
+
+  const filteredPhysBooks = physicalBooks.filter((pb) =>
+    (pb.title || "").toLowerCase().includes(physSearch.toLowerCase()) ||
+    (pb.author || "").toLowerCase().includes(physSearch.toLowerCase()) ||
+    (pb.shelf_location || "").toLowerCase().includes(physSearch.toLowerCase()) ||
+    (pb.ddc_number || "").toLowerCase().includes(physSearch.toLowerCase()) ||
+    (pb.categories?.name || "").toLowerCase().includes(physSearch.toLowerCase())
+  );
+
   const filteredMembers = members.filter((m) =>
     (m.member_code || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
     (m.NIK || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
@@ -389,17 +473,18 @@ export default function AdminDashboard() {
       </header>
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Koleksi Bacaan</p><p className="text-xl font-bold">{books.length}</p></div>
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Koleksi Digital</p><p className="text-xl font-bold">{books.length}</p></div>
+          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Buku Fisik (Rak)</p><p className="text-xl font-bold text-emerald-700">{physicalBooks.length}</p></div>
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Anggota</p><p className="text-xl font-bold">{members.length}</p></div>
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Total Sesi Baca</p><p className="text-xl font-bold text-amber-600">{sessions.length}</p></div>
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Berita Terbit</p><p className="text-xl font-bold text-blue-700">{newsList.length}</p></div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {(["MONITOR", "BUKU", "ANGGOTA", "BERITA"] as const).map((t) => (
+          {(["MONITOR", "BUKU", "FISIK", "ANGGOTA", "BERITA"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-lg text-xs font-bold ${tab === t ? "bg-[#0f172a] text-amber-400" : "bg-white border"}`}>
-              {t === "MONITOR" ? "Laporan Baca User" : t === "BUKU" ? "Kelola Bacaan" : t === "ANGGOTA" ? "Kelola Anggota" : "Kelola Berita"}
+              {t === "MONITOR" ? "Laporan Baca User" : t === "BUKU" ? "Kelola Bacaan Digital" : t === "FISIK" ? "Kelola Buku Fisik (Rak)" : t === "ANGGOTA" ? "Kelola Anggota" : "Kelola Berita"}
             </button>
           ))}
         </div>
@@ -546,6 +631,72 @@ export default function AdminDashboard() {
                         <td className="p-3">{b.categories?.name}</td>
                         <td className="p-3 font-bold text-blue-800">{b.access_level}</td>
                         <td className="p-3 flex gap-2"><button onClick={() => startEditBook(b)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteBook(b.id, b.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === "FISIK" && (
+          <div className="grid md:grid-cols-3 gap-6">
+            <form onSubmit={savePhysBook} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
+              <div className="flex justify-between items-center">
+                <h2 className="font-bold text-sm">{editPhysId ? "Edit Buku Fisik" : "Tambah Buku Fisik Perpustakaan"}</h2>
+                {editPhysId && <button type="button" onClick={resetPhysForm} className="text-red-600 font-bold underline">Batal</button>}
+              </div>
+              <input required placeholder="Judul Buku Cetak" value={pTitle} onChange={(e) => setPTitle(e.target.value)} className="w-full border p-2 rounded" />
+              <input required placeholder="Penulis / Penerbit" value={pAuthor} onChange={(e) => setPAuthor(e.target.value)} className="w-full border p-2 rounded" />
+              <input placeholder="Nomor DDC / Klasifikasi (misal: 657)" value={pDdc} onChange={(e) => setPDdc(e.target.value)} className="w-full border p-2 rounded" />
+              <select value={pCatId} onChange={(e) => setPCatId(e.target.value)} className="w-full border p-2 rounded">{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded space-y-2">
+                <div>
+                  <label className="block font-bold text-emerald-950 mb-1">Lokasi Rak di Perpustakaan:</label>
+                  <input required placeholder="Contoh: Rak B2 - Kejuruan AKL" value={pShelf} onChange={(e) => setPShelf(e.target.value)} className="w-full bg-white border border-emerald-300 p-2 rounded" />
+                </div>
+                <div>
+                  <label className="block font-bold text-emerald-950 mb-1">Jumlah Buku Tersedia (Eksemplar):</label>
+                  <input required type="number" min={0} value={pStock} onChange={(e) => setPStock(Number(e.target.value))} className="w-full bg-white border border-emerald-300 p-2 rounded" />
+                </div>
+              </div>
+              <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
+                <label className="block font-bold text-blue-950">{editPhysId ? "Ganti Foto Cover Buku (JPG/PNG):" : "Unggah Foto Cover Buku (JPG/PNG):"}</label>
+                <input type="file" accept="image/*" onChange={(e) => setPCoverFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
+                {pCoverFile && <p className="text-[11px] text-emerald-700 font-semibold">Cover terpilih: {pCoverFile.name}</p>}
+              </div>
+              <input placeholder="Atau tempel Link URL Cover (opsional)" value={pCoverUrl} onChange={(e) => setPCoverUrl(e.target.value)} className="w-full border p-2 rounded" />
+              <button disabled={savingPhys} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded disabled:opacity-50">{savingPhys ? "Menyimpan..." : editPhysId ? "Simpan Perubahan Buku Fisik" : "+ Simpan Buku Fisik"}</button>
+            </form>
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
+              <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
+                <input type="text" value={physSearch} onChange={(e) => setPhysSearch(e.target.value)} placeholder="Cari judul buku fisik, penulis, lokasi rak, atau DDC..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
+                {physSearch && <button onClick={() => setPhysSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b">
+                    <tr>
+                      <th className="p-3">Cover</th>
+                      <th className="p-3">Judul & Penulis</th>
+                      <th className="p-3">Lokasi Rak</th>
+                      <th className="p-3">Jumlah Buku</th>
+                      <th className="p-3">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {filteredPhysBooks.length === 0 ? <tr><td colSpan={5} className="p-6 text-center text-slate-400">Belum ada data buku fisik.</td></tr> : filteredPhysBooks.map((pb) => (
+                      <tr key={pb.id}>
+                        <td className="p-3">{pb.cover_url ? <img src={pb.cover_url} alt={pb.title} className="w-9 h-12 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Belum ada</span>}</td>
+                        <td className="p-3">
+                          <div className="font-bold text-[#0f172a]">{pb.title}</div>
+                          <div className="text-[11px] text-slate-500">{pb.author} {pb.ddc_number ? `• DDC ${pb.ddc_number}` : ""}</div>
+                          <div className="text-[10px] text-amber-700 font-semibold">{pb.categories?.name || "Umum"}</div>
+                        </td>
+                        <td className="p-3"><span className="bg-blue-100 text-blue-900 px-2.5 py-1 rounded font-bold">{pb.shelf_location}</span></td>
+                        <td className="p-3"><span className={`px-2.5 py-1 rounded font-bold ${pb.stock_count > 0 ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-700"}`}>{pb.stock_count} Eks</span></td>
+                        <td className="p-3 flex gap-2"><button onClick={() => startEditPhys(pb)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deletePhysBook(pb.id, pb.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
                       </tr>
                     ))}
                   </tbody>
