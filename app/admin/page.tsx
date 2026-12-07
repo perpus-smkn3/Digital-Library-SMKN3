@@ -799,3 +799,39 @@ export default function AdminDashboard() {
             </form>
             <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
               <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
+              <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
+                <input type="text" value={physSearch} onChange={(e) => setPhysSearch(e.target.value)} placeholder="Cari judul buku fisik, penulis, lokasi rak, atau DDC..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
+                {physSearch && <button onClick={() => setPhysSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b">
+                    <tr>
+                      <th className="p-3">Cover</th>
+                      <th className="p-3">Judul & Penulis</th>
+                      <th className="p-3">Lokasi Rak</th>
+                      <th className="p-3">Jumlah Buku</th>
+                      <th className="p-3">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {filteredPhysBooks.length === 0 ? <tr><td colSpan={5} className="p-6 text-center text-slate-400">Belum ada data buku fisik.</td></tr> : filteredPhysBooks.map((pb) => (
+                      <tr key={pb.id}>
+                        <td className="p-3">{pb.cover_url ? <img src={pb.cover_url} alt={pb.title} className="w-9 h-12 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Belum ada</span>}</td>
+                        <td className="p-3">
+                          <div className="font-bold text-[#0f172a]">{pb.title}</div>
+                          <div className="text-[11px] text-slate-500">{pb.author} {pb.ddc_number ? `• DDC ${pb.ddc_number}` : ""}</div>
+                          <div className="text-[10px] text-amber-700 font-semibold">{pb.categories?.name || "Umum"}</div>
+                        </td>
+                        <td className="p-3"><span className="bg-blue-100 text-blue-900 px-2.5 py-1 rounded font-bold">{pb.shelf_location}</span></td>
+                        <td className="p-3"><span className={`px-2.5 py-1 rounded font-bold ${pb.stock_count > 0 ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-700"}`}>{pb.stock_count} Eks</span></td>
+                        <td className="p-3 flex gap-2"><button onClick={() => startEditPhys(pb)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deletePhysBook(pb.id, pb.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
