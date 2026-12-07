@@ -700,3 +700,102 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+        {tab === "BUKU" && (
+          <div className="grid md:grid-cols-3 gap-6">
+            <form onSubmit={saveBook} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
+              <div className="flex justify-between items-center">
+                <h2 className="font-bold text-sm">{editBookId ? "Edit Data Bacaan & Cover" : "Tambah & Unggah Bacaan"}</h2>
+                {editBookId && <button type="button" onClick={resetBookForm} className="text-red-600 font-bold underline">Batal</button>}
+              </div>
+              <input required placeholder="Judul Bacaan" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full border p-2 rounded" />
+              <input required placeholder="Penulis / Penyusun" value={author} onChange={(e) => setAuthor(e.target.value)} className="w-full border p-2 rounded" />
+              <input placeholder="Nomor DDC (misal: 657)" value={ddc} onChange={(e) => setDdc(e.target.value)} className="w-full border p-2 rounded" />
+              <select value={catId} onChange={(e) => setCatId(e.target.value)} className="w-full border p-2 rounded">{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              <select value={access} onChange={(e) => setAccess(e.target.value)} className="w-full border p-2 rounded"><option value="PUBLIC">PUBLIC</option><option value="INTERNAL">INTERNAL</option><option value="PRIVATE">PRIVATE</option></select>
+              <div className="bg-purple-50 border border-purple-200 p-3 rounded space-y-1">
+                <label className="block font-bold text-purple-950">Khusus Kelas / Jurusan (Opsional):</label>
+                <input
+                  placeholder="Contoh: XI AKL 1, XI AKL 2 (Kosongkan jika untuk semua)"
+                  value={targetClasses}
+                  onChange={(e) => setTargetClasses(e.target.value)}
+                  className="w-full bg-white border border-purple-300 p-2 rounded"
+                />
+                <p className="text-[10px] text-purple-800">Pisahkan dengan koma jika lebih dari satu kelas. Kosongkan agar terbuka untuk semua siswa.</p>
+              </div>
+              <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
+                <label className="block font-bold text-blue-950">{editBookId ? "Unggah / Ganti Gambar Cover (JPG/PNG):" : "Unggah Gambar Cover (JPG/PNG):"}</label>
+                <input type="file" accept="image/*" onChange={(e) => setCoverFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
+                {coverFile && <p className="text-[11px] text-emerald-700 font-semibold">Cover terpilih: {coverFile.name}</p>}
+              </div>
+              <div className="bg-amber-50 border border-amber-200 p-3 rounded space-y-1.5">
+                <label className="block font-bold text-amber-900">{editBookId ? "Ganti File PDF (opsional):" : "Unggah File PDF dari Komputer:"}</label>
+                <input type="file" accept="application/pdf,.pdf" onChange={(e) => setPdfFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0f172a] file:text-amber-400 file:font-bold" />
+                {pdfFile && <p className="text-[11px] text-emerald-700 font-semibold">PDF terpilih: {pdfFile.name}</p>}
+              </div>
+              <input placeholder="Atau tempel Link URL PDF (opsional)" value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} className="w-full border p-2 rounded" />
+              <button disabled={uploadingBook} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">{uploadingBook ? "Menyimpan..." : editBookId ? "Simpan Perubahan Bacaan" : "+ Simpan & Terbitkan Bacaan"}</button>
+            </form>
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
+              <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
+                <input type="text" value={bookSearch} onChange={(e) => setBookSearch(e.target.value)} placeholder="Cari judul bacaan, penulis, kategori, atau target kelas..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
+                {bookSearch && <button onClick={() => setBookSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b"><tr><th className="p-3">Cover</th><th className="p-3">Judul & Target Kelas</th><th className="p-3">Kategori</th><th className="p-3">Akses</th><th className="p-3">Aksi</th></tr></thead>
+                  <tbody className="divide-y">
+                    {filteredBooks.length === 0 ? <tr><td colSpan={5} className="p-4 text-center text-slate-400">Bacaan tidak ditemukan.</td></tr> : filteredBooks.map((b) => (
+                      <tr key={b.id}>
+                        <td className="p-3">{b.cover_url ? <img src={b.cover_url} alt={b.title} className="w-9 h-12 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Belum ada</span>}</td>
+                        <td className="p-3 font-bold">
+                          {b.title}
+                          <div className="font-normal text-[11px] text-slate-500">{b.author}</div>
+                          {b.target_classes && (
+                            <span className="inline-block mt-1 bg-purple-100 text-purple-800 px-2 py-0.5 rounded text-[10px] font-bold">
+                              Khusus: {b.target_classes}
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3">{b.categories?.name}</td>
+                        <td className="p-3 font-bold text-blue-800">{b.access_level}</td>
+                        <td className="p-3 flex gap-2"><button onClick={() => startEditBook(b)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteBook(b.id, b.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === "FISIK" && (
+          <div className="grid md:grid-cols-3 gap-6">
+            <form onSubmit={savePhysBook} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
+              <div className="flex justify-between items-center">
+                <h2 className="font-bold text-sm">{editPhysId ? "Edit Buku Fisik" : "Tambah Buku Fisik Perpustakaan"}</h2>
+                {editPhysId && <button type="button" onClick={resetPhysForm} className="text-red-600 font-bold underline">Batal</button>}
+              </div>
+              <input required placeholder="Judul Buku Cetak" value={pTitle} onChange={(e) => setPTitle(e.target.value)} className="w-full border p-2 rounded" />
+              <input required placeholder="Penulis / Penerbit" value={pAuthor} onChange={(e) => setPAuthor(e.target.value)} className="w-full border p-2 rounded" />
+              <input placeholder="Nomor DDC / Klasifikasi (misal: 657)" value={pDdc} onChange={(e) => setPDdc(e.target.value)} className="w-full border p-2 rounded" />
+              <select value={pCatId} onChange={(e) => setPCatId(e.target.value)} className="w-full border p-2 rounded">{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded space-y-2">
+                <div>
+                  <label className="block font-bold text-emerald-950 mb-1">Lokasi Rak di Perpustakaan:</label>
+                  <input required placeholder="Contoh: Rak B2 - Kejuruan AKL" value={pShelf} onChange={(e) => setPShelf(e.target.value)} className="w-full bg-white border border-emerald-300 p-2 rounded" />
+                </div>
+                <div>
+                  <label className="block font-bold text-emerald-950 mb-1">Jumlah Buku Tersedia (Eksemplar):</label>
+                  <input required type="number" min={0} value={pStock} onChange={(e) => setPStock(Number(e.target.value))} className="w-full bg-white border border-emerald-300 p-2 rounded" />
+                </div>
+              </div>
+              <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
+                <label className="block font-bold text-blue-950">{editPhysId ? "Ganti Foto Cover Buku (JPG/PNG):" : "Unggah Foto Cover Buku (JPG/PNG):"}</label>
+                <input type="file" accept="image/*" onChange={(e) => setPCoverFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
+                {pCoverFile && <p className="text-[11px] text-emerald-700 font-semibold">Cover terpilih: {pCoverFile.name}</p>}
+              </div>
+              <input placeholder="Atau tempel Link URL Cover (opsional)" value={pCoverUrl} onChange={(e) => setPCoverUrl(e.target.value)} className="w-full border p-2 rounded" />
+              <button disabled={savingPhys} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded disabled:opacity-50">{savingPhys ? "Menyimpan..." : editPhysId ? "Simpan Perubahan Buku Fisik" : "+ Simpan Buku Fisik"}</button>
+            </form>
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
+              <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
