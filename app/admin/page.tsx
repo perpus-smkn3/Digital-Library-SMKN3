@@ -844,3 +844,55 @@ export default function AdminDashboard() {
               <div className="p-3 bg-slate-50 border-b font-bold text-xs">Daftar Berita & Kegiatan Perpustakaan ({newsList.length})</div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
+        {tab === "BERITA" && (
+          <div className="grid md:grid-cols-3 gap-6">
+            <form onSubmit={saveNews} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
+              <div className="flex justify-between items-center">
+                <h2 className="font-bold text-sm">{editNewsId ? "Edit Berita" : "Tambah Berita Baru"}</h2>
+                {editNewsId && <button type="button" onClick={resetNewsForm} className="text-red-600 font-bold underline">Batal</button>}
+              </div>
+              <input required placeholder="Judul Berita / Kegiatan" value={nTitle} onChange={(e) => setNTitle(e.target.value)} className="w-full border p-2 rounded" />
+              <input placeholder="Tanggal (misal: 5 Desember 2026)" value={nDate} onChange={(e) => setNDate(e.target.value)} className="w-full border p-2 rounded" />
+              <textarea required rows={3} placeholder="Ringkasan Singkat (tampil di kartu depan)" value={nSummary} onChange={(e) => setNSummary(e.target.value)} className="w-full border p-2 rounded" />
+              <textarea rows={4} placeholder="Isi Berita Lengkap (tampil saat diklik)" value={nContent} onChange={(e) => setNContent(e.target.value)} className="w-full border p-2 rounded" />
+              <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
+                <label className="block font-bold text-blue-950">{editNewsId ? "Ganti Foto Kegiatan (JPG/PNG):" : "Unggah Foto Kegiatan (JPG/PNG):"}</label>
+                <input type="file" accept="image/*" onChange={(e) => setNImageFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
+                {nImageFile && <p className="text-[11px] text-emerald-700 font-semibold">Foto terpilih: {nImageFile.name}</p>}
+              </div>
+              <input placeholder="Atau tempel Link URL Gambar (opsional)" value={nImageUrl} onChange={(e) => setNImageUrl(e.target.value)} className="w-full border p-2 rounded" />
+              <button disabled={savingNews} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">{savingNews ? "Menyimpan..." : editNewsId ? "Simpan Perubahan Berita" : "+ Terbitkan Berita"}</button>
+            </form>
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden">
+              <div className="p-3 bg-slate-50 border-b font-bold text-xs">Daftar Berita & Kegiatan Perpustakaan ({newsList.length})</div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b">
+                    <tr>
+                      <th className="p-3">Foto</th>
+                      <th className="p-3">Judul & Ringkasan</th>
+                      <th className="p-3">Tanggal</th>
+                      <th className="p-3">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {newsList.length === 0 ? (
+                      <tr><td colSpan={4} className="p-4 text-center text-slate-400">Belum ada berita.</td></tr>
+                    ) : newsList.map((n) => (
+                      <tr key={n.id}>
+                        <td className="p-3">{n.image_url ? <img src={n.image_url} alt={n.title} className="w-14 h-10 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Tanpa foto</span>}</td>
+                        <td className="p-3"><div className="font-bold">{n.title}</div><div className="text-[11px] text-slate-500 line-clamp-2">{n.summary}</div></td>
+                        <td className="p-3 whitespace-nowrap">{n.published_date}</td>
+                        <td className="p-3 flex gap-2"><button onClick={() => startEditNews(n)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteNews(n.id, n.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
