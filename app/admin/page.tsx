@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 export default function AdminDashboard() {
   const router = useRouter();
   const [admin, setAdmin] = useState<any>(null);
-  const [tab, setTab] = useState<"MONITOR" | "BUKU" | "FISIK" | "ANGGOTA" | "BERITA">("MONITOR");
+  const [tab, setTab] = useState<"MONITOR" | "LOGIN_LOG" | "BUKU" | "FISIK" | "ANGGOTA" | "BERITA">("MONITOR");
   const [books, setBooks] = useState<any[]>([]);
   const [physicalBooks, setPhysicalBooks] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
@@ -108,43 +108,32 @@ export default function AdminDashboard() {
   };
 
   const filteredSessions = sessions.filter((s) => !monitorDate || s.read_date === monitorDate);
-  const filteredLogins = logins.filter((l) => !monitorDate || l.login_date === monitorDate);
-  const userSummaryMap = new Map<string, any>();
+  const filteredLogins = logins.filter((l) =>
+    (!monitorDate || l.login_date === monitorDate) &&
+    ((l.members?.full_name || "").toLowerCase().includes(monitorSearch.toLowerCase()) ||
+     (l.members?.member_code || "").toLowerCase().includes(monitorSearch.toLowerCase()) ||
+     (l.members?.class_name || "").toLowerCase().includes(monitorSearch.toLowerCase()))
+  );
 
-  const ensureUser = (mObj: any, fallbackId: string) => {
-    const mKey = mObj?.id || fallbackId || "unknown";
+  const userSummaryMap = new Map<string, any>();
+  filteredSessions.forEach((s) => {
+    const mKey = s.members?.id || s.member_id || "unknown";
     if (!userSummaryMap.has(mKey)) {
       userSummaryMap.set(mKey, {
         memberId: mKey,
-        memberCode: mObj?.member_code || "-",
-        fullName: mObj?.full_name || "Tanpa Nama",
-        className: mObj?.class_name || "Umum",
+        memberCode: s.members?.member_code || "-",
+        fullName: s.members?.full_name || "Tanpa Nama",
+        className: s.members?.class_name || "Umum",
         visitDates: new Set<string>(),
-        totalLogins: 0,
         totalReads: 0,
         totalSeconds: 0,
-        lastLogin: "-",
         booksMap: new Map<string, any>(),
       });
     }
-    return userSummaryMap.get(mKey);
-  };
-
-  filteredLogins.forEach((l) => {
-    const u = ensureUser(l.members, l.member_id);
-    if (l.login_date) u.visitDates.add(l.login_date);
-    u.totalLogins += 1;
-    const ts = l.logged_in_at || l.login_date || "-";
-    if (u.lastLogin === "-" || ts > u.lastLogin) u.lastLogin = ts;
-  });
-
-  filteredSessions.forEach((s) => {
-    const u = ensureUser(s.members, s.member_id);
+    const u = userSummaryMap.get(mKey);
     if (s.read_date) u.visitDates.add(s.read_date);
     u.totalReads += 1;
     u.totalSeconds += s.active_duration_seconds || 0;
-    const ts = s.started_at || s.read_date || "-";
-    if (u.lastLogin === "-" || ts > u.lastLogin) u.lastLogin = ts;
 
     const bKey = s.books?.id || s.book_id || "book";
     if (!u.booksMap.has(bKey)) {
@@ -168,6 +157,7 @@ export default function AdminDashboard() {
       u.memberCode.toLowerCase().includes(monitorSearch.toLowerCase()) ||
       u.className.toLowerCase().includes(monitorSearch.toLowerCase())
     );
+
   const resetBookForm = () => {
     setEditBookId(null); setTitle(""); setAuthor(""); setDdc("");
     setTargetClasses(""); setCoverUrl(""); setCoverFile(null); setPdfUrl(""); setPdfFile(null);
@@ -430,14 +420,28 @@ export default function AdminDashboard() {
   };
 
   const exportSessionsCSV = () => {
-    if (userSummaries.length === 0) { alert("Belum ada data aktivitas."); return; }
-    const header = "ID Anggota,Nama Pembaca,Kelas/Jurusan,Total Kunjungan (Hari),Total Login,Jumlah Bacaan Dibaca,Total Waktu Baca,Terakhir Aktivitas,Rincian Judul Bacaan\n";
+    if (userSummaries.length === 0) { alert("Belum ada data aktivitas membaca."); return; }
+    const header = "ID Anggota,Nama Pembaca,Kelas/Jurusan,Total Kunjungan (Hari),Jumlah Bacaan Dibaca,Total Waktu Baca,Rincian Judul Bacaan\n";
     const rows = userSummaries.map((u) => {
-      const rincian = u.bookList.length > 0 ? u.bookList.map((b: any) => `${b.title} (${b.readCount}x)`).join("; ") : "Hanya login / cek katalog";
-      const waktuTerakhir = u.lastLogin !== "-" ? String(u.lastLogin).replace("T", " ").slice(0, 16) : "-";
-      return `"${u.memberCode}","${u.fullName}","${u.className}",${u.totalVisits},${u.totalLogins},${u.totalReads},"${formatJamMenit(u.totalSeconds)}","${waktuTerakhir}","${rincian.replace(/"/g, '""')}"`;
+      const rincian = u.bookList.map((b: any) => `${b.title} (${b.readCount}x)`).join("; ");
+      return `"${u.memberCode}","${u.fullName}","${u.className}",${u.totalVisits},${u.totalReads},"${formatJamMenit(u.totalSeconds)}","${rincian.replace(/"/g, '""')}"`;
     }).join("\n");
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" })); a.download = `laporan_kunjungan_baca_smkn3_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" })); a.download = `laporan_baca_user_smkn3_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  };
+
+  const exportLoginsCSV = () => {
+    if (filteredLogins.length === 0) { alert("Belum ada data riwayat login."); return; }
+    const header = "No,ID Anggota,Nama Member,Kelas / Jurusan,Tanggal Login,Jam Login (WIB)\n";
+    const rows = filteredLogins.map((l, idx) => {
+      const dt = l.logged_in_at ? new Date(l.logged_in_at) : null;
+      const tgl = dt ? dt.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "long", year: "numeric" }) : (l.login_date || "-");
+      const jam = dt ? dt.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "-";
+      return `${idx + 1},"${l.members?.member_code || "-"}","${(l.members?.full_name || "Tanpa Nama").replace(/"/g, '""')}","${l.members?.class_name || "Umum"}","${tgl}","${jam}"`;
+    }).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" }));
+    a.download = `riwayat_login_member_smkn3_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
   };
 
   const filteredBooks = books.filter((b) =>
@@ -472,10 +476,6 @@ export default function AdminDashboard() {
     ).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" }));
-    a.download = `daftar_anggota_smkn3_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-  };
-
   if (!admin) return null;
 
   return (
@@ -492,18 +492,19 @@ export default function AdminDashboard() {
       </header>
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Koleksi Digital</p><p className="text-xl font-bold">{books.length}</p></div>
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Buku Fisik (Rak)</p><p className="text-xl font-bold text-emerald-700">{physicalBooks.length}</p></div>
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Anggota</p><p className="text-xl font-bold">{members.length}</p></div>
+          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Total Login</p><p className="text-xl font-bold text-indigo-700">{logins.length}</p></div>
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Total Sesi Baca</p><p className="text-xl font-bold text-amber-600">{sessions.length}</p></div>
           <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Berita Terbit</p><p className="text-xl font-bold text-blue-700">{newsList.length}</p></div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {(["MONITOR", "BUKU", "FISIK", "ANGGOTA", "BERITA"] as const).map((t) => (
+          {(["MONITOR", "LOGIN_LOG", "BUKU", "FISIK", "ANGGOTA", "BERITA"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-lg text-xs font-bold ${tab === t ? "bg-[#0f172a] text-amber-400" : "bg-white border"}`}>
-              {t === "MONITOR" ? "Laporan Baca User" : t === "BUKU" ? "Kelola Bacaan Digital" : t === "FISIK" ? "Kelola Buku Fisik (Rak)" : t === "ANGGOTA" ? "Kelola Anggota" : "Kelola Berita"}
+              {t === "MONITOR" ? "Laporan Baca User" : t === "LOGIN_LOG" ? "Riwayat Login Member" : t === "BUKU" ? "Kelola Bacaan Digital" : t === "FISIK" ? "Kelola Buku Fisik (Rak)" : t === "ANGGOTA" ? "Kelola Anggota" : "Kelola Berita"}
             </button>
           ))}
         </div>
@@ -528,17 +529,16 @@ export default function AdminDashboard() {
                 <thead className="bg-slate-100 border-b text-slate-700">
                   <tr>
                     <th className="p-3">ID Anggota</th>
-                    <th className="p-3">Nama Member</th>
+                    <th className="p-3">Nama Pembaca</th>
                     <th className="p-3">Kelas / Jurusan</th>
                     <th className="p-3">Total Kunjungan</th>
                     <th className="p-3">Jumlah Bacaan</th>
                     <th className="p-3">Total Waktu</th>
-                    <th className="p-3">Terakhir Login</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {userSummaries.length === 0 ? (
-                    <tr><td colSpan={7} className="p-6 text-center text-slate-400">Belum ada data kunjungan atau aktivitas membaca.</td></tr>
+                    <tr><td colSpan={6} className="p-6 text-center text-slate-400">Belum ada aktivitas membaca.</td></tr>
                   ) : userSummaries.map((u) => (
                     <tr key={u.memberId} className="hover:bg-slate-50">
                       <td className="p-3 font-bold">{u.memberCode}</td>
@@ -548,13 +548,10 @@ export default function AdminDashboard() {
                       <td className="p-3">
                         <div className="flex items-center gap-2">
                           <span className="font-bold w-5">{u.totalReads}</span>
-                          {u.bookList.length > 0 && (
-                            <button onClick={() => setDetailUser(u)} className="bg-teal-700 hover:bg-teal-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">Detail</button>
-                          )}
+                          <button onClick={() => setDetailUser(u)} className="bg-teal-700 hover:bg-teal-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">Detail</button>
                         </div>
                       </td>
                       <td className="p-3 font-bold text-emerald-700">{formatJamMenit(u.totalSeconds)}</td>
-                      <td className="p-3 text-slate-600">{u.lastLogin !== "-" ? String(u.lastLogin).replace("T", " ").slice(0, 16) : "-"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -594,6 +591,57 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+        {tab === "LOGIN_LOG" && (
+          <div className="bg-white rounded-xl border overflow-hidden">
+            <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-bold text-slate-700">Tanggal:</span>
+                <input type="date" value={monitorDate} onChange={(e) => setMonitorDate(e.target.value)} className="border bg-white px-2.5 py-1.5 rounded" />
+                {monitorDate && <button onClick={() => setMonitorDate("")} className="text-red-600 font-bold underline">Semua</button>}
+                <button onClick={exportLoginsCSV} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded">Excel (CSV)</button>
+                <button onClick={loadAll} className="bg-blue-700 text-white font-bold px-3 py-1.5 rounded">Segarkan</button>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-slate-600 font-semibold">Search:</span>
+                <input type="text" value={monitorSearch} onChange={(e) => setMonitorSearch(e.target.value)} placeholder="Cari nama / ID / kelas..." className="border bg-white px-3 py-1.5 rounded w-52" />
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 border-b text-slate-700">
+                  <tr>
+                    <th className="p-3">No</th>
+                    <th className="p-3">ID Anggota</th>
+                    <th className="p-3">Nama Member</th>
+                    <th className="p-3">Kelas / Jurusan</th>
+                    <th className="p-3">Tanggal Login</th>
+                    <th className="p-3">Jam Login (WIB)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {filteredLogins.length === 0 ? (
+                    <tr><td colSpan={6} className="p-6 text-center text-slate-400">Belum ada catatan login member.</td></tr>
+                  ) : filteredLogins.map((l, idx) => {
+                    const dt = l.logged_in_at ? new Date(l.logged_in_at) : null;
+                    const tglStr = dt ? dt.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "long", year: "numeric" }) : (l.login_date || "-");
+                    const jamStr = dt ? dt.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " WIB" : "-";
+                    return (
+                      <tr key={l.id || idx} className="hover:bg-slate-50">
+                        <td className="p-3 text-slate-500">{idx + 1}</td>
+                        <td className="p-3 font-bold">{l.members?.member_code || "-"}</td>
+                        <td className="p-3 font-semibold text-[#0f172a]">{l.members?.full_name || "Tanpa Nama"}</td>
+                        <td className="p-3">{l.members?.class_name || "Umum"}</td>
+                        <td className="p-3 font-medium text-blue-900">{tglStr}</td>
+                        <td className="p-3 font-bold text-emerald-700">{jamStr}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {tab === "BUKU" && (
           <div className="grid md:grid-cols-3 gap-6">
             <form onSubmit={saveBook} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
@@ -693,40 +741,6 @@ export default function AdminDashboard() {
             </form>
             <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
               <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
-                <input type="text" value={physSearch} onChange={(e) => setPhysSearch(e.target.value)} placeholder="Cari judul buku fisik, penulis, lokasi rak, atau DDC..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
-                {physSearch && <button onClick={() => setPhysSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b">
-                    <tr>
-                      <th className="p-3">Cover</th>
-                      <th className="p-3">Judul & Penulis</th>
-                      <th className="p-3">Lokasi Rak</th>
-                      <th className="p-3">Jumlah Buku</th>
-                      <th className="p-3">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {filteredPhysBooks.length === 0 ? <tr><td colSpan={5} className="p-6 text-center text-slate-400">Belum ada data buku fisik.</td></tr> : filteredPhysBooks.map((pb) => (
-                      <tr key={pb.id}>
-                        <td className="p-3">{pb.cover_url ? <img src={pb.cover_url} alt={pb.title} className="w-9 h-12 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Belum ada</span>}</td>
-                        <td className="p-3">
-                          <div className="font-bold text-[#0f172a]">{pb.title}</div>
-                          <div className="text-[11px] text-slate-500">{pb.author} {pb.ddc_number ? `• DDC ${pb.ddc_number}` : ""}</div>
-                          <div className="text-[10px] text-amber-700 font-semibold">{pb.categories?.name || "Umum"}</div>
-                        </td>
-                        <td className="p-3"><span className="bg-blue-100 text-blue-900 px-2.5 py-1 rounded font-bold">{pb.shelf_location}</span></td>
-                        <td className="p-3"><span className={`px-2.5 py-1 rounded font-bold ${pb.stock_count > 0 ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-700"}`}>{pb.stock_count} Eks</span></td>
-                        <td className="p-3 flex gap-2"><button onClick={() => startEditPhys(pb)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deletePhysBook(pb.id, pb.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
         {tab === "ANGGOTA" && (
           <div className="grid md:grid-cols-3 gap-6">
             <div className="space-y-4">
@@ -830,23 +844,3 @@ export default function AdminDashboard() {
               <div className="p-3 bg-slate-50 border-b font-bold text-xs">Daftar Berita & Kegiatan Perpustakaan ({newsList.length})</div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b"><tr><th className="p-3">Foto</th><th className="p-3">Judul & Ringkasan</th><th className="p-3">Tanggal</th><th className="p-3">Aksi</th></tr></thead>
-                  <tbody className="divide-y">
-                    {newsList.length === 0 ? <tr><td colSpan={4} className="p-4 text-center text-slate-400">Belum ada berita.</td></tr> : newsList.map((n) => (
-                      <tr key={n.id}>
-                        <td className="p-3">{n.image_url ? <img src={n.image_url} alt={n.title} className="w-14 h-10 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Tanpa foto</span>}</td>
-                        <td className="p-3"><div className="font-bold">{n.title}</div><div className="text-[11px] text-slate-500 line-clamp-2">{n.summary}</div></td>
-                        <td className="p-3 whitespace-nowrap">{n.published_date}</td>
-                        <td className="p-3 flex gap-2"><button onClick={() => startEditNews(n)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteNews(n.id, n.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-      </main>
-    </div>
-  );
-}
