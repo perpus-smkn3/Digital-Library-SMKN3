@@ -447,6 +447,33 @@ export default function AdminDashboard() {
   const filteredPhysBooks = physicalBooks.filter((pb) =>
     (pb.title || "").toLowerCase().includes(physSearch.toLowerCase()) ||
     (pb.author || "").toLowerCase().includes(physSearch.toLowerCase()) ||
+        (pb.shelf_location || "").toLowerCase().includes(physSearch.toLowerCase()) ||
+    (pb.ddc_number || "").toLowerCase().includes(physSearch.toLowerCase()) ||
+    (pb.categories?.name || "").toLowerCase().includes(physSearch.toLowerCase())
+  );
+
+  const filteredMembers = members.filter((m) =>
+    (m.member_code || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
+    (m.NIK || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
+    (m.full_name || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
+    (m.class_name || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
+    (m.email || "").toLowerCase().includes(memberSearch.toLowerCase()) ||
+    (m.phone || "").toLowerCase().includes(memberSearch.toLowerCase())
+  );
+
+  const exportMembersCSV = () => {
+    if (filteredMembers.length === 0) { alert("Belum ada data anggota."); return; }
+    const header = "NIK,Email,Password,Nama,No Telp,Tanggal Lahir,Jenis Kelamin,Alamat,NIS / ID Anggota,Kelas / Status,Tipe Anggota,Status Akun\n";
+    const rows = filteredMembers.map((m) =>
+      `"${m.NIK || "-"}","${m.email || "-"}","${m.password_hash || "-"}","${(m.full_name || "").replace(/"/g, '""')}","${m.phone || "-"}","${m.BIRTH_DATE || "-"}","${m.GENDER || "-"}","${(m.ADDRESS || "-").replace(/"/g, '""')}","${m.member_code || ""}","${m.class_name || "-"}","${m.member_type || ""}","${m.status || ""}"`
+    ).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" }));
+    a.download = `daftar_anggota_smkn3_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
+
+
   if (!admin) return null;
 
   return (
