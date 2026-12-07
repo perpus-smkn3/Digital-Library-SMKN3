@@ -835,3 +835,125 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+        {tab === "ANGGOTA" && (
+          <div className="grid md:grid-cols-3 gap-6">
+            <div className="space-y-4">
+              <div className="bg-blue-50 border border-blue-200 p-5 rounded-xl space-y-3 text-xs">
+                <h2 className="font-bold text-sm text-blue-950">Impor Massal Excel (CSV)</h2>
+                <button type="button" onClick={downloadTemplateCSV} className="w-full bg-white border border-blue-300 text-blue-900 font-bold py-2 rounded">Unduh Contoh Format CSV</button>
+                <label className="block w-full text-center bg-[#0f172a] text-amber-400 font-bold py-2 rounded cursor-pointer">{importing ? "Mengimpor..." : "Pilih & Unggah File CSV"}<input type="file" accept=".csv" onChange={handleImportCSV} disabled={importing} className="hidden" /></label>
+              </div>
+              <form onSubmit={saveMember} className="bg-white p-5 rounded-xl border space-y-2.5 text-xs">
+                <div className="flex justify-between items-center"><h2 className="font-bold text-sm">{editMemberId ? "Edit Data Anggota" : "Tambah Satuan"}</h2>{editMemberId && <button type="button" onClick={resetMemberForm} className="text-red-600 font-bold underline">Batal</button>}</div>
+                <input required placeholder="ID Anggota / NIS / NIP" value={mCode} onChange={(e) => setMCode(e.target.value)} className="w-full border p-2 rounded" />
+                <input maxLength={16} placeholder="NIK (16 Digit)" value={mNik} onChange={(e) => setMNik(e.target.value)} className="w-full border p-2 rounded" />
+                <input required placeholder="Nama Lengkap" value={mName} onChange={(e) => setMName(e.target.value)} className="w-full border p-2 rounded" />
+                <input placeholder="Kelas / Status (Guru/Tendik)" value={mClass} onChange={(e) => setMClass(e.target.value)} className="w-full border p-2 rounded" />
+                <input type="email" placeholder="Alamat Email" value={mEmail} onChange={(e) => setMEmail(e.target.value)} className="w-full border p-2 rounded" />
+                <input placeholder="No. Telp / WhatsApp (0812...)" value={mPhone} onChange={(e) => setMPhone(e.target.value)} className="w-full border p-2 rounded" />
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-0.5">Tanggal Lahir</label>
+                  <input type="date" value={mBirthDate} onChange={(e) => setMBirthDate(e.target.value)} className="w-full border p-2 rounded" />
+                </div>
+                <select value={mGender} onChange={(e) => setMGender(e.target.value)} className="w-full border p-2 rounded">
+                  <option value="">Pilih Jenis Kelamin</option>
+                  <option value="Laki-laki">Laki-laki</option>
+                  <option value="Perempuan">Perempuan</option>
+                </select>
+                <textarea rows={2} placeholder="Alamat Lengkap" value={mAddress} onChange={(e) => setMAddress(e.target.value)} className="w-full border p-2 rounded" />
+                <input required placeholder="Kata Sandi" value={mPass} onChange={(e) => setMPass(e.target.value)} className="w-full border p-2 rounded" />
+                <button className="w-full bg-amber-500 text-[#0f172a] font-bold py-2 rounded">{editMemberId ? "Simpan Perubahan Anggota" : "Simpan Anggota"}</button>
+              </form>
+            </div>
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
+              <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
+                <input type="text" value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} placeholder="Cari ID, NIK, nama, kelas, email, atau No. WA..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
+                {memberSearch && <button onClick={() => setMemberSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
+                <button type="button" onClick={exportMembersCSV} className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg whitespace-nowrap">Ekspor Excel (CSV)</button>
+              </div>
+              <div className="overflow-x-auto w-full">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b whitespace-nowrap">
+                    <tr>
+                      <th className="p-3">ID / NIS</th>
+                      <th className="p-3">Nama</th>
+                      <th className="p-3">Status</th>
+                      <th className="p-3">Aksi</th>
+                      <th className="p-3">Kelas</th>
+                      <th className="p-3">NIK</th>
+                      <th className="p-3">Email</th>
+                      <th className="p-3">No. Telp</th>
+                      <th className="p-3">Tgl Lahir</th>
+                      <th className="p-3">Jenis Kelamin</th>
+                      <th className="p-3">Alamat</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {filteredMembers.length === 0 ? <tr><td colSpan={11} className="p-4 text-center text-slate-400">Anggota tidak ditemukan.</td></tr> : filteredMembers.map((m) => (
+                      <tr key={m.id} className="whitespace-nowrap hover:bg-slate-50">
+                        <td className="p-3 font-bold">{m.member_code}</td>
+                        <td className="p-3 font-semibold">{m.full_name}</td>
+                        <td className="p-3"><span className={`px-2 py-0.5 rounded font-bold text-[10px] ${m.status === "PENDING" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>{m.status}</span></td>
+                        <td className="p-3 flex gap-1.5">
+                          {m.status === "PENDING" && <button onClick={() => approveMember(m.id)} className="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded font-bold">Setujui</button>}
+                          <button onClick={() => startEditMember(m)} className="bg-blue-100 hover:bg-blue-200 text-blue-800 px-2 py-1 rounded font-bold">Edit</button>
+                          <button onClick={() => deleteMember(m.id, m.full_name)} className="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded font-bold">Hapus</button>
+                        </td>
+                        <td className="p-3">{m.class_name || "-"}</td>
+                        <td className="p-3">{m.NIK || "-"}</td>
+                        <td className="p-3">{m.email || "-"}</td>
+                        <td className="p-3 text-emerald-700 font-medium">{m.phone || "-"}</td>
+                        <td className="p-3">{m.BIRTH_DATE || "-"}</td>
+                        <td className="p-3">{m.GENDER || "-"}</td>
+                        <td className="p-3 max-w-[180px] truncate" title={m.ADDRESS || ""}>{m.ADDRESS || "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+        {tab === "BERITA" && (
+          <div className="grid md:grid-cols-3 gap-6">
+            <form onSubmit={saveNews} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
+              <div className="flex justify-between items-center">
+                <h2 className="font-bold text-sm">{editNewsId ? "Edit Berita" : "Tambah Berita Baru"}</h2>
+                {editNewsId && <button type="button" onClick={resetNewsForm} className="text-red-600 font-bold underline">Batal</button>}
+              </div>
+              <input required placeholder="Judul Berita / Kegiatan" value={nTitle} onChange={(e) => setNTitle(e.target.value)} className="w-full border p-2 rounded" />
+              <input placeholder="Tanggal (misal: 5 Desember 2026)" value={nDate} onChange={(e) => setNDate(e.target.value)} className="w-full border p-2 rounded" />
+              <textarea required rows={3} placeholder="Ringkasan Singkat (tampil di kartu depan)" value={nSummary} onChange={(e) => setNSummary(e.target.value)} className="w-full border p-2 rounded" />
+              <textarea rows={4} placeholder="Isi Berita Lengkap (tampil saat diklik)" value={nContent} onChange={(e) => setNContent(e.target.value)} className="w-full border p-2 rounded" />
+              <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
+                <label className="block font-bold text-blue-950">{editNewsId ? "Ganti Foto Kegiatan (JPG/PNG):" : "Unggah Foto Kegiatan (JPG/PNG):"}</label>
+                <input type="file" accept="image/*" onChange={(e) => setNImageFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
+                {nImageFile && <p className="text-[11px] text-emerald-700 font-semibold">Foto terpilih: {nImageFile.name}</p>}
+              </div>
+              <input placeholder="Atau tempel Link URL Gambar (opsional)" value={nImageUrl} onChange={(e) => setNImageUrl(e.target.value)} className="w-full border p-2 rounded" />
+              <button disabled={savingNews} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">{savingNews ? "Menyimpan..." : editNewsId ? "Simpan Perubahan Berita" : "+ Terbitkan Berita"}</button>
+            </form>
+            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden">
+              <div className="p-3 bg-slate-50 border-b font-bold text-xs">Daftar Berita & Kegiatan Perpustakaan ({newsList.length})</div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b"><tr><th className="p-3">Foto</th><th className="p-3">Judul & Ringkasan</th><th className="p-3">Tanggal</th><th className="p-3">Aksi</th></tr></thead>
+                  <tbody className="divide-y">
+                    {newsList.length === 0 ? <tr><td colSpan={4} className="p-4 text-center text-slate-400">Belum ada berita.</td></tr> : newsList.map((n) => (
+                      <tr key={n.id}>
+                        <td className="p-3">{n.image_url ? <img src={n.image_url} alt={n.title} className="w-14 h-10 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Tanpa foto</span>}</td>
+                        <td className="p-3"><div className="font-bold">{n.title}</div><div className="text-[11px] text-slate-500 line-clamp-2">{n.summary}</div></td>
+                        <td className="p-3 whitespace-nowrap">{n.published_date}</td>
+                        <td className="p-3 flex gap-2"><button onClick={() => startEditNews(n)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteNews(n.id, n.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
