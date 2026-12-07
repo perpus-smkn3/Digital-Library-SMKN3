@@ -100,7 +100,6 @@ export default function AdminDashboard() {
     if (l.data) setLogins(l.data);
     if (n.data) setNewsList(n.data);
   };
-
   const formatJamMenit = (sec: number) => {
     const jam = Math.floor(sec / 3600);
     const menit = Math.floor((sec % 3600) / 60);
@@ -169,7 +168,6 @@ export default function AdminDashboard() {
       u.memberCode.toLowerCase().includes(monitorSearch.toLowerCase()) ||
       u.className.toLowerCase().includes(monitorSearch.toLowerCase())
     );
-
   const resetBookForm = () => {
     setEditBookId(null); setTitle(""); setAuthor(""); setDdc("");
     setTargetClasses(""); setCoverUrl(""); setCoverFile(null); setPdfUrl(""); setPdfFile(null);
@@ -221,6 +219,12 @@ export default function AdminDashboard() {
         const { data, error } = await supabase.from("books").insert([bookPayload]).select().single();
         if (!error && data) {
           await supabase.from("book_files").insert([{ book_id: data.id, storage_path: finalPdfUrl || "https://w3.org" }]);
+          alert("Bacaan & cover berhasil disimpan!"); resetBookForm(); loadAll();
+        } else alert("Gagal: " + error?.message);
+      }
+    } finally { setUploadingBook(false); }
+  };
+
   const deleteBook = async (id: string, bookTitle: string) => {
     if (!confirm(`Hapus bacaan "${bookTitle}"?`)) return;
     await supabase.from("books").delete().eq("id", id);
@@ -283,7 +287,6 @@ export default function AdminDashboard() {
     if (editPhysId === id) resetPhysForm();
     loadAll();
   };
-
   const resetMemberForm = () => {
     setEditMemberId(null); setMCode(""); setMNik(""); setMName(""); setMClass("");
     setMEmail(""); setMPhone(""); setMBirthDate(""); setMGender(""); setMAddress(""); setMPass("");
@@ -447,7 +450,7 @@ export default function AdminDashboard() {
   const filteredPhysBooks = physicalBooks.filter((pb) =>
     (pb.title || "").toLowerCase().includes(physSearch.toLowerCase()) ||
     (pb.author || "").toLowerCase().includes(physSearch.toLowerCase()) ||
-        (pb.shelf_location || "").toLowerCase().includes(physSearch.toLowerCase()) ||
+    (pb.shelf_location || "").toLowerCase().includes(physSearch.toLowerCase()) ||
     (pb.ddc_number || "").toLowerCase().includes(physSearch.toLowerCase()) ||
     (pb.categories?.name || "").toLowerCase().includes(physSearch.toLowerCase())
   );
@@ -473,192 +476,7 @@ export default function AdminDashboard() {
     a.click();
   };
 
-
   if (!admin) return null;
-
-  return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 font-sans">
-      <header className="bg-[#0f172a] text-white border-b-4 border-amber-500 px-6 py-4 flex justify-between items-center">
-        <div>
-          <h1 className="font-bold text-base">Admin Perpustakaan SMKN 3 Jakarta</h1>
-          <p className="text-xs text-amber-400">{admin.full_name}</p>
-        </div>
-        <div className="flex gap-4 text-xs items-center">
-          <a href="/" className="hover:underline">Beranda</a>
-          <button onClick={() => { localStorage.removeItem("digilib_user"); router.push("/login"); }} className="bg-red-600 px-3 py-1.5 rounded font-bold">Keluar</button>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto p-6 space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Koleksi Digital</p><p className="text-xl font-bold">{books.length}</p></div>
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Buku Fisik (Rak)</p><p className="text-xl font-bold text-emerald-700">{physicalBooks.length}</p></div>
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Anggota</p><p className="text-xl font-bold">{members.length}</p></div>
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Total Sesi Baca</p><p className="text-xl font-bold text-amber-600">{sessions.length}</p></div>
-          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Berita Terbit</p><p className="text-xl font-bold text-blue-700">{newsList.length}</p></div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {(["MONITOR", "BUKU", "FISIK", "ANGGOTA", "BERITA"] as const).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-lg text-xs font-bold ${tab === t ? "bg-[#0f172a] text-amber-400" : "bg-white border"}`}>
-              {t === "MONITOR" ? "Laporan Baca User" : t === "BUKU" ? "Kelola Bacaan Digital" : t === "FISIK" ? "Kelola Buku Fisik (Rak)" : t === "ANGGOTA" ? "Kelola Anggota" : "Kelola Berita"}
-            </button>
-          ))}
-        </div>
-
-        {tab === "MONITOR" && (
-          <div className="bg-white rounded-xl border overflow-hidden">
-            <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-bold text-slate-700">Tanggal:</span>
-                <input type="date" value={monitorDate} onChange={(e) => setMonitorDate(e.target.value)} className="border bg-white px-2.5 py-1.5 rounded" />
-                {monitorDate && <button onClick={() => setMonitorDate("")} className="text-red-600 font-bold underline">Semua</button>}
-                <button onClick={exportSessionsCSV} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded">Excel (CSV)</button>
-                <button onClick={loadAll} className="bg-blue-700 text-white font-bold px-3 py-1.5 rounded">Segarkan</button>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-slate-600 font-semibold">Search:</span>
-                <input type="text" value={monitorSearch} onChange={(e) => setMonitorSearch(e.target.value)} placeholder="Cari nama / ID / kelas..." className="border bg-white px-3 py-1.5 rounded w-52" />
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-100 border-b text-slate-700">
-                  <tr>
-                    <th className="p-3">ID Anggota</th>
-                    <th className="p-3">Nama Member</th>
-                    <th className="p-3">Kelas / Jurusan</th>
-                    <th className="p-3">Total Kunjungan</th>
-                    <th className="p-3">Jumlah Bacaan</th>
-                    <th className="p-3">Total Waktu</th>
-                    <th className="p-3">Terakhir Login</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {userSummaries.length === 0 ? (
-                    <tr><td colSpan={7} className="p-6 text-center text-slate-400">Belum ada data kunjungan atau aktivitas membaca.</td></tr>
-                  ) : userSummaries.map((u) => (
-                    <tr key={u.memberId} className="hover:bg-slate-50">
-                      <td className="p-3 font-bold">{u.memberCode}</td>
-                      <td className="p-3 font-semibold text-[#0f172a]">{u.fullName}</td>
-                      <td className="p-3">{u.className}</td>
-                      <td className="p-3 font-bold text-blue-800">{u.totalVisits} Hari</td>
-                      <td className="p-3">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold w-5">{u.totalReads}</span>
-                          {u.bookList.length > 0 && (
-                            <button onClick={() => setDetailUser(u)} className="bg-teal-700 hover:bg-teal-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">Detail</button>
-                          )}
-                        </div>
-                      </td>
-                      <td className="p-3 font-bold text-emerald-700">{formatJamMenit(u.totalSeconds)}</td>
-                      <td className="p-3 text-slate-600">{u.lastLogin !== "-" ? String(u.lastLogin).replace("T", " ").slice(0, 16) : "-"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {detailUser && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border">
-              <div className="p-4 border-b bg-slate-50 flex justify-between items-center">
-                <h3 className="font-bold text-sm text-[#0f172a]">Bacaan yang dibuka: <span className="text-blue-800">{detailUser.fullName}</span> ({detailUser.memberCode})</h3>
-                <button onClick={() => setDetailUser(null)} className="text-slate-400 hover:text-red-600 font-bold text-base">✕</button>
-              </div>
-              <div className="p-4 overflow-x-auto max-h-[65vh]">
-                <table className="w-full text-left text-xs border">
-                  <thead className="bg-slate-100 border-b">
-                    <tr><th className="p-2.5 border-r">No</th><th className="p-2.5 border-r">Judul Bacaan</th><th className="p-2.5 border-r text-center">Jumlah Baca</th><th className="p-2.5 border-r">Durasi</th><th className="p-2.5">Terakhir Dibaca</th></tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {detailUser.bookList.map((bk: any, idx: number) => (
-                      <tr key={idx}>
-                        <td className="p-2.5 border-r text-center font-semibold">{idx + 1}</td>
-                        <td className="p-2.5 border-r font-bold text-[#0f172a]">{bk.title}</td>
-                        <td className="p-2.5 border-r text-center font-bold">{bk.readCount}</td>
-                        <td className="p-2.5 border-r text-emerald-700 font-semibold">{formatJamMenit(bk.durationSeconds)}</td>
-                        <td className="p-2.5 text-slate-600">{String(bk.lastRead).replace("T", " ").slice(0, 19)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="p-3 border-t bg-slate-50 flex justify-end">
-                <button onClick={() => setDetailUser(null)} className="bg-white border border-slate-300 hover:bg-slate-100 px-4 py-1.5 rounded text-xs font-bold">Tutup</button>
-              </div>
-            </div>
-          </div>
-        )}
-        {tab === "BUKU" && (
-          <div className="grid md:grid-cols-3 gap-6">
-            <form onSubmit={saveBook} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
-              <div className="flex justify-between items-center">
-                <h2 className="font-bold text-sm">{editBookId ? "Edit Data Bacaan & Cover" : "Tambah & Unggah Bacaan"}</h2>
-                {editBookId && <button type="button" onClick={resetBookForm} className="text-red-600 font-bold underline">Batal</button>}
-              </div>
-              <input required placeholder="Judul Bacaan" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full border p-2 rounded" />
-              <input required placeholder="Penulis / Penyusun" value={author} onChange={(e) => setAuthor(e.target.value)} className="w-full border p-2 rounded" />
-              <input placeholder="Nomor DDC (misal: 657)" value={ddc} onChange={(e) => setDdc(e.target.value)} className="w-full border p-2 rounded" />
-              <select value={catId} onChange={(e) => setCatId(e.target.value)} className="w-full border p-2 rounded">{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-              <select value={access} onChange={(e) => setAccess(e.target.value)} className="w-full border p-2 rounded"><option value="PUBLIC">PUBLIC</option><option value="INTERNAL">INTERNAL</option><option value="PRIVATE">PRIVATE</option></select>
-              <div className="bg-purple-50 border border-purple-200 p-3 rounded space-y-1">
-                <label className="block font-bold text-purple-950">Khusus Kelas / Jurusan (Opsional):</label>
-                <input
-                  placeholder="Contoh: XI AKL 1, XI AKL 2 (Kosongkan jika untuk semua)"
-                  value={targetClasses}
-                  onChange={(e) => setTargetClasses(e.target.value)}
-                  className="w-full bg-white border border-purple-300 p-2 rounded"
-                />
-                <p className="text-[10px] text-purple-800">Pisahkan dengan koma jika lebih dari satu kelas. Kosongkan agar terbuka untuk semua siswa.</p>
-              </div>
-              <div className="bg-blue-50 border border-blue-200 p-3 rounded space-y-1.5">
-                <label className="block font-bold text-blue-950">{editBookId ? "Unggah / Ganti Gambar Cover (JPG/PNG):" : "Unggah Gambar Cover (JPG/PNG):"}</label>
-                <input type="file" accept="image/*" onChange={(e) => setCoverFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-blue-900 file:text-white file:font-bold" />
-                {coverFile && <p className="text-[11px] text-emerald-700 font-semibold">Cover terpilih: {coverFile.name}</p>}
-              </div>
-              <div className="bg-amber-50 border border-amber-200 p-3 rounded space-y-1.5">
-                <label className="block font-bold text-amber-900">{editBookId ? "Ganti File PDF (opsional):" : "Unggah File PDF dari Komputer:"}</label>
-                <input type="file" accept="application/pdf,.pdf" onChange={(e) => setPdfFile(e.target.files?.item(0) || null)} className="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0f172a] file:text-amber-400 file:font-bold" />
-                {pdfFile && <p className="text-[11px] text-emerald-700 font-semibold">PDF terpilih: {pdfFile.name}</p>}
-              </div>
-              <input placeholder="Atau tempel Link URL PDF (opsional)" value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} className="w-full border p-2 rounded" />
-              <button disabled={uploadingBook} className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-bold py-2.5 rounded disabled:opacity-50">{uploadingBook ? "Menyimpan..." : editBookId ? "Simpan Perubahan Bacaan" : "+ Simpan & Terbitkan Bacaan"}</button>
-            </form>
-            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
-              <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
-                <input type="text" value={bookSearch} onChange={(e) => setBookSearch(e.target.value)} placeholder="Cari judul bacaan, penulis, kategori, atau target kelas..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
-                {bookSearch && <button onClick={() => setBookSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b"><tr><th className="p-3">Cover</th><th className="p-3">Judul & Target Kelas</th><th className="p-3">Kategori</th><th className="p-3">Akses</th><th className="p-3">Aksi</th></tr></thead>
-                  <tbody className="divide-y">
-                    {filteredBooks.length === 0 ? <tr><td colSpan={5} className="p-4 text-center text-slate-400">Bacaan tidak ditemukan.</td></tr> : filteredBooks.map((b) => (
-                      <tr key={b.id}>
-                        <td className="p-3">{b.cover_url ? <img src={b.cover_url} alt={b.title} className="w-9 h-12 object-cover rounded border" /> : <span className="text-[10px] text-slate-400">Belum ada</span>}</td>
-                        <td className="p-3 font-bold">
-                          {b.title}
-                          <div className="font-normal text-[11px] text-slate-500">{b.author}</div>
-                          {b.target_classes && (
-                            <span className="inline-block mt-1 bg-purple-100 text-purple-800 px-2 py-0.5 rounded text-[10px] font-bold">
-                              Khusus: {b.target_classes}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3">{b.categories?.name}</td>
-                        <td className="p-3 font-bold text-blue-800">{b.access_level}</td>
-                        <td className="p-3 flex gap-2"><button onClick={() => startEditBook(b)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteBook(b.id, b.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans">
@@ -909,6 +727,7 @@ export default function AdminDashboard() {
                 </table>
               </div>
             </div>
+          </div>
         )}
         {tab === "ANGGOTA" && (
           <div className="grid md:grid-cols-3 gap-6">
@@ -989,6 +808,7 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+
         {tab === "BERITA" && (
           <div className="grid md:grid-cols-3 gap-6">
             <form onSubmit={saveNews} className="bg-white p-5 rounded-xl border space-y-3 text-xs">
