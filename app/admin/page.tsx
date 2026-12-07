@@ -221,3 +221,229 @@ export default function AdminDashboard() {
         const { data, error } = await supabase.from("books").insert([bookPayload]).select().single();
         if (!error && data) {
           await supabase.from("book_files").insert([{ book_id: data.id, storage_path: finalPdfUrl || "https://w3.org" }]);
+  const deleteBook = async (id: string, bookTitle: string) => {
+    if (!confirm(`Hapus bacaan "${bookTitle}"?`)) return;
+    await supabase.from("books").delete().eq("id", id);
+    if (editBookId === id) resetBookForm();
+    loadAll();
+  };
+
+  const resetPhysForm = () => {
+    setEditPhysId(null); setPTitle(""); setPAuthor(""); setPDdc("");
+    setPShelf(""); setPStock(1); setPCoverUrl(""); setPCoverFile(null);
+  };
+
+  const startEditPhys = (pb: any) => {
+    setEditPhysId(pb.id);
+    setPTitle(pb.title || "");
+    setPAuthor(pb.author || "");
+    setPDdc(pb.ddc_number || "");
+    setPCatId(pb.category_id || "");
+    setPShelf(pb.shelf_location || "");
+    setPStock(pb.stock_count ?? 1);
+    setPCoverUrl(pb.cover_url || "");
+    setPCoverFile(null);
+  };
+
+  const savePhysBook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPhys(true);
+    try {
+      let finalCoverUrl = pCoverUrl.trim();
+      if (pCoverFile) {
+        const covName = `phys_${Date.now()}_${pCoverFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const { error: covErr } = await supabase.storage.from("ebooks").upload(covName, pCoverFile);
+        if (covErr) { alert("Gagal mengunggah Cover Buku Fisik: " + covErr.message); setSavingPhys(false); return; }
+        finalCoverUrl = supabase.storage.from("ebooks").getPublicUrl(covName).data.publicUrl;
+      }
+
+      const payload = {
+        title: pTitle.trim(),
+        author: pAuthor.trim(),
+        ddc_number: pDdc.trim() || null,
+        category_id: pCatId || null,
+        shelf_location: pShelf.trim(),
+        stock_count: Number(pStock) || 0,
+        cover_url: finalCoverUrl || null,
+      };
+
+      if (editPhysId) {
+        const { error } = await supabase.from("physical_books").update(payload).eq("id", editPhysId);
+        if (error) alert("Gagal: " + error.message); else { alert("Data buku fisik diperbarui!"); resetPhysForm(); loadAll(); }
+      } else {
+        const { error } = await supabase.from("physical_books").insert([payload]);
+        if (error) alert("Gagal: " + error.message); else { alert("Buku fisik berhasil ditambahkan!"); resetPhysForm(); loadAll(); }
+      }
+    } finally { setSavingPhys(false); }
+  };
+
+  const deletePhysBook = async (id: string, bookTitle: string) => {
+    if (!confirm(`Hapus buku fisik "${bookTitle}"?`)) return;
+    await supabase.from("physical_books").delete().eq("id", id);
+    if (editPhysId === id) resetPhysForm();
+    loadAll();
+  };
+
+  const resetMemberForm = () => {
+    setEditMemberId(null); setMCode(""); setMNik(""); setMName(""); setMClass("");
+    setMEmail(""); setMPhone(""); setMBirthDate(""); setMGender(""); setMAddress(""); setMPass("");
+  };
+
+  const startEditMember = (m: any) => {
+    setEditMemberId(m.id);
+    setMCode(m.member_code || "");
+    setMNik(m.NIK || "");
+    setMName(m.full_name || "");
+    setMClass(m.class_name || "");
+    setMEmail(m.email || "");
+    setMPhone(m.phone || "");
+    setMBirthDate(m.BIRTH_DATE || "");
+    setMGender(m.GENDER || "");
+    setMAddress(m.ADDRESS || "");
+    setMPass(m.password_hash || "");
+  };
+
+  const saveMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const payload = {
+      member_code: mCode.trim(),
+      NIK: mNik.trim() || null,
+      full_name: mName.trim(),
+      class_name: mClass.trim() || null,
+      email: mEmail.trim() || null,
+      phone: mPhone.trim() || null,
+      BIRTH_DATE: mBirthDate || null,
+      GENDER: mGender || null,
+      ADDRESS: mAddress.trim() || null,
+      password_hash: mPass,
+    };
+
+    if (editMemberId) {
+      const { error } = await supabase.from("members").update(payload).eq("id", editMemberId);
+      if (error) alert("Gagal: " + error.message); else { alert("Anggota diperbarui!"); resetMemberForm(); loadAll(); }
+    } else {
+      const { error } = await supabase.from("members").insert([{
+        ...payload,
+        member_type: "MEMBER_INTERNAL",
+        status: "AKTIF",
+      }]);
+      if (error) alert("Gagal: " + error.message); else { alert("Anggota didaftarkan!"); resetMemberForm(); loadAll(); }
+    }
+  };
+
+  const approveMember = async (id: string) => {
+    await supabase.from("members").update({ status: "AKTIF" }).eq("id", id);
+    loadAll();
+  };
+
+  const deleteMember = async (id: string, name: string) => {
+    if (!confirm(`Hapus anggota "${name}"?`)) return;
+    await supabase.from("members").delete().eq("id", id);
+    if (editMemberId === id) resetMemberForm();
+    loadAll();
+  };
+
+  const resetNewsForm = () => {
+    setEditNewsId(null); setNTitle(""); setNDate(""); setNSummary("");
+    setNContent(""); setNImageFile(null); setNImageUrl("");
+  };
+
+  const startEditNews = (n: any) => {
+    setEditNewsId(n.id); setNTitle(n.title || ""); setNDate(n.published_date || "");
+    setNSummary(n.summary || ""); setNContent(n.content || "");
+    setNImageUrl(n.image_url || ""); setNImageFile(null);
+  };
+
+  const saveNews = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingNews(true);
+    try {
+      let finalImgUrl = nImageUrl.trim();
+      if (nImageFile) {
+        const imgName = `news_${Date.now()}_${nImageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const { error: upErr } = await supabase.storage.from("ebooks").upload(imgName, nImageFile);
+        if (upErr) { alert("Gagal unggah foto berita: " + upErr.message); setSavingNews(false); return; }
+        finalImgUrl = supabase.storage.from("ebooks").getPublicUrl(imgName).data.publicUrl;
+      }
+
+      const payload = {
+        title: nTitle.trim(),
+        published_date: nDate.trim() || new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }),
+        summary: nSummary.trim(),
+        content: nContent.trim() || nSummary.trim(),
+        image_url: finalImgUrl || null,
+      };
+
+      if (editNewsId) {
+        const { error } = await supabase.from("news").update(payload).eq("id", editNewsId);
+        if (error) alert("Gagal: " + error.message); else { alert("Berita diperbarui!"); resetNewsForm(); loadAll(); }
+      } else {
+        const { error } = await supabase.from("news").insert([payload]);
+        if (error) alert("Gagal: " + error.message); else { alert("Berita diterbitkan!"); resetNewsForm(); loadAll(); }
+      }
+    } finally { setSavingNews(false); }
+  };
+
+  const deleteNews = async (id: string, newsTitle: string) => {
+    if (!confirm(`Hapus berita "${newsTitle}"?`)) return;
+    await supabase.from("news").delete().eq("id", id);
+    if (editNewsId === id) resetNewsForm();
+    loadAll();
+  };
+
+  const downloadTemplateCSV = () => {
+    const csv = "NIK,email,password,full_name,phone,BIRTH_DATE,GENDER,ADDRESS,member_code,class_name\n3171012345678901,siti@email.com,siswa123,Siti Rahmawati,081234567890,2008-05-14,Perempuan,Jl. Garuda No. 10 Kemayoran,219395,XI AKL 1";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); a.download = "template_anggota_smkn3.csv"; a.click();
+  };
+
+  const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.item(0);
+    if (!file) return;
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const rows = text.split(/\r?\n/).filter((l) => l.trim() !== "").slice(1).map((line) => {
+        const cols = line.split(line.includes(";") ? ";" : ",").map((c) => c.trim().replace(/^"|"$/g, ""));
+        return {
+          NIK: cols.at(0) || null,
+          email: cols.at(1) || null,
+          password_hash: cols.at(2) || "smkn3jkt",
+          full_name: cols.at(3) || "",
+          phone: cols.at(4) || null,
+          BIRTH_DATE: cols.at(5) || null,
+          GENDER: cols.at(6) || null,
+          ADDRESS: cols.at(7) || null,
+          member_code: cols.at(8) || "",
+          class_name: cols.at(9) || "",
+          member_type: "MEMBER_INTERNAL",
+          status: "AKTIF",
+        };
+      }).filter((r) => r.member_code && r.full_name);
+      if (rows.length > 0) {
+        const { error } = await supabase.from("members").upsert(rows, { onConflict: "member_code" });
+        if (error) alert("Gagal impor: " + error.message); else { alert(`Berhasil mengimpor ${rows.length} data!`); loadAll(); }
+      }
+    } finally { setImporting(false); e.target.value = ""; }
+  };
+
+  const exportSessionsCSV = () => {
+    if (userSummaries.length === 0) { alert("Belum ada data aktivitas."); return; }
+    const header = "ID Anggota,Nama Pembaca,Kelas/Jurusan,Total Kunjungan (Hari),Total Login,Jumlah Bacaan Dibaca,Total Waktu Baca,Terakhir Aktivitas,Rincian Judul Bacaan\n";
+    const rows = userSummaries.map((u) => {
+      const rincian = u.bookList.length > 0 ? u.bookList.map((b: any) => `${b.title} (${b.readCount}x)`).join("; ") : "Hanya login / cek katalog";
+      const waktuTerakhir = u.lastLogin !== "-" ? String(u.lastLogin).replace("T", " ").slice(0, 16) : "-";
+      return `"${u.memberCode}","${u.fullName}","${u.className}",${u.totalVisits},${u.totalLogins},${u.totalReads},"${formatJamMenit(u.totalSeconds)}","${waktuTerakhir}","${rincian.replace(/"/g, '""')}"`;
+    }).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" })); a.download = `laporan_kunjungan_baca_smkn3_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  };
+
+  const filteredBooks = books.filter((b) =>
+    (b.title || "").toLowerCase().includes(bookSearch.toLowerCase()) ||
+    (b.author || "").toLowerCase().includes(bookSearch.toLowerCase()) ||
+    (b.categories?.name || "").toLowerCase().includes(bookSearch.toLowerCase()) ||
+    (b.target_classes || "").toLowerCase().includes(bookSearch.toLowerCase())
+  );
+
+  const filteredPhysBooks = physicalBooks.filter((pb) =>
+    (pb.title || "").toLowerCase().includes(physSearch.toLowerCase()) ||
+    (pb.author || "").toLowerCase().includes(physSearch.toLowerCase()) ||
