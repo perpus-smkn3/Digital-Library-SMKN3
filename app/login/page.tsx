@@ -41,19 +41,32 @@ export default function LoginPage() {
         .eq("password_hash", password)
         .single();
 
-      setLoading(false);
       if (error || !data) {
+        setLoading(false);
         setErrorMsg("ID Anggota / Email atau kata sandi salah.");
         return;
       }
       if (data.status === "PENDING") {
+        setLoading(false);
         setErrorMsg("Akun Anda masih MENUNGGU VERIFIKASI Admin Perpustakaan SMKN 3 Jakarta.");
         return;
       }
       if (data.status === "NONAKTIF") {
+        setLoading(false);
         setErrorMsg("Akun Anda dinonaktifkan. Silakan hubungi petugas perpustakaan.");
         return;
       }
+
+      // Catat riwayat login member ke tabel member_logins
+      const todayStr = new Date().toLocaleDateString("en-CA");
+      await supabase.from("member_logins").insert([
+        {
+          member_id: data.id,
+          login_date: todayStr,
+        },
+      ]);
+
+      setLoading(false);
       localStorage.setItem("digilib_user", JSON.stringify({ ...data, userType: "MEMBER" }));
       router.push("/dashboard");
     }
