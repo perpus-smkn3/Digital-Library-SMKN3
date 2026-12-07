@@ -909,7 +909,6 @@ export default function AdminDashboard() {
                 </table>
               </div>
             </div>
-          </div>
         )}
         {tab === "ANGGOTA" && (
           <div className="grid md:grid-cols-3 gap-6">
