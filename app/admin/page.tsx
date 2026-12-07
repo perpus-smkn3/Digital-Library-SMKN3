@@ -934,3 +934,7 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+      </main>
+    </div>
+  );
+}
