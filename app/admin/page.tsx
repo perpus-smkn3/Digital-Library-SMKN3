@@ -478,7 +478,11 @@ export default function AdminDashboard() {
     ).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" }));
-  if (!admin) return null;
+      a.download = `daftar_anggota_smkn3_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
+
+    if (!admin) return null;
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans">
@@ -937,5 +941,4 @@ export default function AdminDashboard() {
       </main>
     </div>
   );
-}
 }
