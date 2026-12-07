@@ -886,12 +886,13 @@ export default function AdminDashboard() {
                         <td className="p-3 flex gap-2"><button onClick={() => startEditNews(n)} className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold">Edit</button><button onClick={() => deleteNews(n.id, n.title)} className="bg-red-100 text-red-700 px-2 py-1 rounded font-bold">Hapus</button></td>
                       </tr>
                     ))}
-                  </tbody>
+                  <tbody/>
                 </table>
               </div>
             </div>
           </div>
         )}
       </main>
+    </div>
   );
 }
