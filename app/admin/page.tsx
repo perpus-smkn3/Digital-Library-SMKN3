@@ -693,8 +693,6 @@ export default function AdminDashboard() {
             </form>
             <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
               <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
-            <div className="md:col-span-2 min-w-0 bg-white rounded-xl border overflow-hidden flex flex-col">
-              <div className="p-3 bg-slate-50 border-b flex items-center gap-2">
                 <input type="text" value={physSearch} onChange={(e) => setPhysSearch(e.target.value)} placeholder="Cari judul buku fisik, penulis, lokasi rak, atau DDC..." className="w-full bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs" />
                 {physSearch && <button onClick={() => setPhysSearch("")} className="text-xs text-red-600 font-bold px-2">Reset</button>}
               </div>
