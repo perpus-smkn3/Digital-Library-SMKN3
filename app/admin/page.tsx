@@ -582,3 +582,121 @@ export default function AdminDashboard() {
                 <label className="block font-bold text-purple-950">Khusus Kelas / Jurusan (Opsional):</label>
                 <input
                   placeholder="Contoh: XI AKL 1, XI AKL 2 (Kosongkan jika untuk semua)"
+  if (!admin) return null;
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-900 font-sans">
+      <header className="bg-[#0f172a] text-white border-b-4 border-amber-500 px-6 py-4 flex justify-between items-center">
+        <div>
+          <h1 className="font-bold text-base">Admin Perpustakaan SMKN 3 Jakarta</h1>
+          <p className="text-xs text-amber-400">{admin.full_name}</p>
+        </div>
+        <div className="flex gap-4 text-xs items-center">
+          <a href="/" className="hover:underline">Beranda</a>
+          <button onClick={() => { localStorage.removeItem("digilib_user"); router.push("/login"); }} className="bg-red-600 px-3 py-1.5 rounded font-bold">Keluar</button>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto p-6 space-y-6">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Koleksi Digital</p><p className="text-xl font-bold">{books.length}</p></div>
+          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Buku Fisik (Rak)</p><p className="text-xl font-bold text-emerald-700">{physicalBooks.length}</p></div>
+          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Anggota</p><p className="text-xl font-bold">{members.length}</p></div>
+          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Total Sesi Baca</p><p className="text-xl font-bold text-amber-600">{sessions.length}</p></div>
+          <div className="bg-white p-4 rounded-xl border"><p className="text-xs text-slate-500">Berita Terbit</p><p className="text-xl font-bold text-blue-700">{newsList.length}</p></div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {(["MONITOR", "BUKU", "FISIK", "ANGGOTA", "BERITA"] as const).map((t) => (
+            <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-lg text-xs font-bold ${tab === t ? "bg-[#0f172a] text-amber-400" : "bg-white border"}`}>
+              {t === "MONITOR" ? "Laporan Baca User" : t === "BUKU" ? "Kelola Bacaan Digital" : t === "FISIK" ? "Kelola Buku Fisik (Rak)" : t === "ANGGOTA" ? "Kelola Anggota" : "Kelola Berita"}
+            </button>
+          ))}
+        </div>
+
+        {tab === "MONITOR" && (
+          <div className="bg-white rounded-xl border overflow-hidden">
+            <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-bold text-slate-700">Tanggal:</span>
+                <input type="date" value={monitorDate} onChange={(e) => setMonitorDate(e.target.value)} className="border bg-white px-2.5 py-1.5 rounded" />
+                {monitorDate && <button onClick={() => setMonitorDate("")} className="text-red-600 font-bold underline">Semua</button>}
+                <button onClick={exportSessionsCSV} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded">Excel (CSV)</button>
+                <button onClick={loadAll} className="bg-blue-700 text-white font-bold px-3 py-1.5 rounded">Segarkan</button>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-slate-600 font-semibold">Search:</span>
+                <input type="text" value={monitorSearch} onChange={(e) => setMonitorSearch(e.target.value)} placeholder="Cari nama / ID / kelas..." className="border bg-white px-3 py-1.5 rounded w-52" />
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 border-b text-slate-700">
+                  <tr>
+                    <th className="p-3">ID Anggota</th>
+                    <th className="p-3">Nama Member</th>
+                    <th className="p-3">Kelas / Jurusan</th>
+                    <th className="p-3">Total Kunjungan</th>
+                    <th className="p-3">Jumlah Bacaan</th>
+                    <th className="p-3">Total Waktu</th>
+                    <th className="p-3">Terakhir Login</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {userSummaries.length === 0 ? (
+                    <tr><td colSpan={7} className="p-6 text-center text-slate-400">Belum ada data kunjungan atau aktivitas membaca.</td></tr>
+                  ) : userSummaries.map((u) => (
+                    <tr key={u.memberId} className="hover:bg-slate-50">
+                      <td className="p-3 font-bold">{u.memberCode}</td>
+                      <td className="p-3 font-semibold text-[#0f172a]">{u.fullName}</td>
+                      <td className="p-3">{u.className}</td>
+                      <td className="p-3 font-bold text-blue-800">{u.totalVisits} Hari</td>
+                      <td className="p-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold w-5">{u.totalReads}</span>
+                          {u.bookList.length > 0 && (
+                            <button onClick={() => setDetailUser(u)} className="bg-teal-700 hover:bg-teal-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">Detail</button>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-3 font-bold text-emerald-700">{formatJamMenit(u.totalSeconds)}</td>
+                      <td className="p-3 text-slate-600">{u.lastLogin !== "-" ? String(u.lastLogin).replace("T", " ").slice(0, 16) : "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {detailUser && (
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border">
+              <div className="p-4 border-b bg-slate-50 flex justify-between items-center">
+                <h3 className="font-bold text-sm text-[#0f172a]">Bacaan yang dibuka: <span className="text-blue-800">{detailUser.fullName}</span> ({detailUser.memberCode})</h3>
+                <button onClick={() => setDetailUser(null)} className="text-slate-400 hover:text-red-600 font-bold text-base">✕</button>
+              </div>
+              <div className="p-4 overflow-x-auto max-h-[65vh]">
+                <table className="w-full text-left text-xs border">
+                  <thead className="bg-slate-100 border-b">
+                    <tr><th className="p-2.5 border-r">No</th><th className="p-2.5 border-r">Judul Bacaan</th><th className="p-2.5 border-r text-center">Jumlah Baca</th><th className="p-2.5 border-r">Durasi</th><th className="p-2.5">Terakhir Dibaca</th></tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {detailUser.bookList.map((bk: any, idx: number) => (
+                      <tr key={idx}>
+                        <td className="p-2.5 border-r text-center font-semibold">{idx + 1}</td>
+                        <td className="p-2.5 border-r font-bold text-[#0f172a]">{bk.title}</td>
+                        <td className="p-2.5 border-r text-center font-bold">{bk.readCount}</td>
+                        <td className="p-2.5 border-r text-emerald-700 font-semibold">{formatJamMenit(bk.durationSeconds)}</td>
+                        <td className="p-2.5 text-slate-600">{String(bk.lastRead).replace("T", " ").slice(0, 19)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="p-3 border-t bg-slate-50 flex justify-end">
+                <button onClick={() => setDetailUser(null)} className="bg-white border border-slate-300 hover:bg-slate-100 px-4 py-1.5 rounded text-xs font-bold">Tutup</button>
+              </div>
+            </div>
+          </div>
+        )}
