@@ -15,6 +15,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Digital Library SMKN 3 Jakarta",
   description: "Perpustakaan Digital SMK Negeri 3 Jakarta",
+  verification: {
+    google: "JZU7OWaV8j5SlFnjCL8iJpw7_NU7AcrSHq74b6RzEsE",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
